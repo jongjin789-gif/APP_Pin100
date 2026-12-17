@@ -27,7 +27,7 @@ input:read-write,textarea:read-write,[contenteditable=true]{-webkit-user-select:
  .pad>button{min-height:clamp(44px,calc((100vh - 190px)/4),56px);padding:3px}
 }
 dialog.memberBox[open]{
- position:fixed;inset:calc(var(--visibleTop) + 8px) 0 auto;margin:0 auto;
+ position:fixed;inset:calc(var(--visibleTop) + var(--visibleHeight) / 2) 0 auto;margin:0 auto;transform:translateY(-50%);
  display:flex;flex-direction:column;width:min(92%,380px);padding:12px;
  max-height:calc(var(--visibleHeight) - 16px);overflow:hidden
 }
