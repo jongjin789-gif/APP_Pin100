@@ -78,7 +78,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.3.0</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.3.1</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -299,6 +299,9 @@ function scoreListDraw(){
  const a=S.buy,b=S.reg,rows=[]
  const target=entry.length===3&&num(entry)?Number(entry):null
  const count=a.filter(x=>x===target).length
+ const registered=b.filter(x=>x===target).length
+ const status=[count&&'<span class="bought">구매함 '+count+'개</span>',registered&&'<span class="listed">등록됨 '+registered+'개</span>'].filter(Boolean).join(' ')
+ $('entry').classList.toggle('matched',!!status)
  let i=0,j=0,shown=false
  function cell(col,k,dup){
   const key=col+'_'+k,v=S[col][k]
@@ -308,7 +311,7 @@ function scoreListDraw(){
  while(i<a.length||j<b.length||(!shown&&target!==null)){
   const x=a[i]??999,y=b[j]??999
   if(!shown&&target!==null&&target<=Math.min(x,y)){
-   rows.push('<tr id=previewScore><td colspan=2>'+target+'점 · '+(count?'구매 '+count+'개':'미구매')+' · 입력 중</td></tr>')
+   rows.push('<tr id=previewScore><td colspan=2>'+target+'점 '+(status||'· 미구매 · 입력 중')+'</td></tr>')
    shown=true
    continue
   }
