@@ -213,3 +213,78 @@ function boardRetry(image,row,ocr){
  }
  return votes.size===1&&votes.has(accepted)?accepted:''
 }
+
+// Projecting ink on the x axis joins slanted, overlapping marker digits.
+// Keep a separate mask per connected stroke group instead.
+function markerGroups(source,level){
+ const {clean,w,h}=locateInk(source,level),groups=[]
+ for(let i=0;i<clean.length;i++)if(clean[i]){
+  const pixels=[i],a={l:w,r:0,t:h,b:0}
+  clean[i]=0
+  for(const j of pixels){
+   const x=j%w,y=Math.floor(j/w)
+   a.l=Math.min(a.l,x);a.r=Math.max(a.r,x+1)
+   a.t=Math.min(a.t,y);a.b=Math.max(a.b,y+1)
+   for(const k of [j-w,j+w,x?j-1:-1,x<w-1?j+1:-1]){
+    if(clean[k]){clean[k]=0;pixels.push(k)}
+   }
+  }
+  if(a.b-a.t<h*.15)continue
+  if((a.l<w*.08||a.r>w*.92)&&a.r-a.l<w*.04)continue
+  groups.push({a,pixels})
+ }
+ groups.sort((p,q)=>p.a.l-q.a.l)
+ return {groups,w,h}
+}
+function markerDigits(source,level){
+ const {groups,w,h}=markerGroups(source,level)
+ if(groups.length===2){
+  const wide=groups[1],{a,pixels}=wide,width=a.r-a.l
+  if(width<1.12*(a.b-a.t)||width>2.1*(a.b-a.t))return
+  const projection=new Int32Array(w)
+  for(const j of pixels)projection[j%w]++
+  let split=0,min=Infinity
+  for(let x=Math.ceil(a.l+width*.37);x<a.l+width*.63;x++){
+   const cost=projection[x]+Math.abs(x-a.l-width*.5)*.3
+   if(cost<min){split=x;min=cost}
+  }
+  if(projection[split]>(a.b-a.t)*.23)return
+  groups.pop()
+  for(const side of [true,false]){
+   const part=pixels.filter(j=>(j%w<split)===side)
+   const box={l:w,r:0,t:h,b:0}
+   for(const j of part){
+    const x=j%w,y=Math.floor(j/w)
+    box.l=Math.min(box.l,x);box.r=Math.max(box.r,x+1)
+    box.t=Math.min(box.t,y);box.b=Math.max(box.b,y+1)
+   }
+   groups.push({a:box,pixels:part})
+  }
+ }
+ if(groups.length!==3)return
+ // A cropped outer digit can look like a different number.
+ if(groups.some(({a})=>a.l<2||a.r>w-2||a.t<2||a.b>h-2))return
+ const heights=groups.map(({a})=>a.b-a.t)
+ if(Math.min(...heights)<Math.max(...heights)*.55)return
+ return groups.map(({a,pixels})=>{
+  const clean=new Uint8Array(w*h)
+  for(const j of pixels)clean[j]=1
+  return readDigit(a,{clean,w})
+ })
+}
+function markerScore(image,ocr){
+ if(!digitWeights||!strokeWeights)return ''
+ let candidate='',votes=0,consistent=0
+ for(const level of [.24,.31,.38,.44]){
+  const digits=markerDigits(image,level)
+  if(!digits||digits.some(([,p,q])=>p<.7||q<.8))continue
+  const score=digits.map(d=>d[0]).join('')
+  if(candidate&&candidate!==score)return ''
+  candidate=score
+  if(digits.every(([,p,q])=>p>=.95&&q>=.8))consistent++
+  if(digits.every(([,p,q])=>q>=.9))votes++
+ }
+ const text=ocr?.text.trim()||''
+ if(text.includes('/')||(/^\d{3}$/.test(text)&&text!==candidate&&ocr.confidence>=60&&(consistent<4||ocr.confidence>=90)))return ''
+ return votes>=2&&/^([12]\d\d|300)$/.test(candidate)?candidate:''
+}
