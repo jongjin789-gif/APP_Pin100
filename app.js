@@ -11,7 +11,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.6</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.7</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -136,11 +136,14 @@ for(let t=0;t<Math.min(3500,Math.ceil(150000/players.length));t++){
 let mix=shuffle(found)
 if(n>1&&S.groups[0]?.[0]?.name===mix[0][0].name)mix.push(mix.shift())
 swap=null;prev=S.groups;S.groups=mix;compare=false;go(6)}
+function teamBonus(a,max){
+let teamH=Math.round(Number((max-sum(a)).toFixed(10))),personal=a.reduce((t,p)=>t+hdOf(p),0)
+return teamH+'(+'+personal+' → 총 '+(teamH+personal)+')'
+}
 function result(){
 let g=S.groups,max=Math.max(...g.map(sum)),fmt=x=>+x.toFixed(2)
-root.innerHTML='<div class=fixed>'+head('팀 매칭','<small>✓ 저장됨</small>')+'<div class=r><b>'+g.flat().length+'명 · '+g.length+'팀</b>'+(prev?.length?B('이전 배치','restore()'):'')+B('다시 배치','place(true)','navy')+'</div><section>'+B('팀별 명단','compare=false;result()',compare?'':'sel')+B('전체 비교','compare=true;result()',compare?'sel':'')+'</section></div>'+(compare?'<table><tr><th>팀<th>인원<th>보정합<th>평균<th>핸디</tr>':'<div class=grid>')+g.map((a,i)=>{
-let teamH=Math.round(Number((max-sum(a)).toFixed(10))),personal=a.reduce((t,p)=>t+hdOf(p),0)
-let hd=teamH+'(+'+personal+' → 총 '+(teamH+personal)+')',v=avg(a).toFixed(1),t=fmt(sum(a))
+root.innerHTML='<div class=fixed>'+head('팀 매칭',B('공유 이미지','teamPicture()','navy'))+'<div class=r><b>'+g.flat().length+'명 · '+g.length+'팀</b>'+(prev?.length?B('이전 배치','restore()'):'')+B('다시 배치','place(true)','navy')+'</div><section>'+B('팀별 명단','compare=false;result()',compare?'':'sel')+B('전체 비교','compare=true;result()',compare?'sel':'')+'</section></div>'+(compare?'<table><tr><th>팀<th>인원<th>보정합<th>평균<th>핸디</tr>':'<div class=grid>')+g.map((a,i)=>{
+let hd=teamBonus(a,max),v=avg(a).toFixed(1),t=fmt(sum(a))
 return compare?'<tr><td>'+(i+1)+'팀<td>'+a.length+'명<td>'+t+'<td>'+v+'<td class=red>'+hd+'</tr>':'<div class=card><div class="r sel">'+(i+1)+'팀<small>'+a.length+'명</small></div><div class=bonus>핸디 '+hd+'</div>'+a.map((p,j)=>'<div onclick="switchPlayer('+i+','+j+')" class="r '+(swap?.[0]===i&&swap?.[1]===j?'sel':'')+'">'+esc(p.name)+'<b>'+scoreText(p)+'</b></div>').join('')+'<div class=r style="background:#eff3fa"><small>보정합 '+t+'</small><small>평균 '+v+'</small></div></div>'
 }).join('')+(compare?'</table><p>최고 합계 '+fmt(max)+'점에 맞춰 핸디를 더합니다.</p>':'</div>')+'<footer>팀 핸디는 보정합 차이를 반올림합니다.<br>총 핸디에는 팀 핸디와 개인 핸디 합계가 포함됩니다.<br>보정합과 평균에는 개인 핸디가 포함됩니다.<br>선수 두 명을 차례로 눌러 교체하세요.<br>← 참석자 변경 후 배치를 누르면 새 명단을 반영합니다.</footer>'}
 function switchPlayer(i,j){
@@ -439,3 +442,96 @@ window.addEventListener('resize',()=>{
  root.style.paddingBottom=(pad.offsetHeight+(raw?80:16))+'px'
  if(raw)$('total').style.bottom=pad.offsetHeight+'px'
 })
+
+function drawTeams(groups,logo){
+ const canvas=document.createElement('canvas')
+ canvas.width=2560;canvas.height=1440
+ const c=canvas.getContext('2d'),navy='#102b52',gold='#ffde59',white='#fff'
+ function box(x,y,w,h,color,r=0){
+  c.fillStyle=color
+  if(!r||!c.roundRect)return c.fillRect(x,y,w,h)
+  c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
+ }
+ function label(text,x,y,size,width,color=navy,right=false,weight=700){
+  c.font=weight+' '+size+'px "Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif'
+  c.textBaseline='middle';c.textAlign=right?'right':'left';c.fillStyle=color
+  c.fillText(text,x,y,width)
+ }
+ const n=groups.length,count=groups.flat().length,largest=Math.max(...groups.map(g=>g.length))
+ const max=Math.max(...groups.map(sum))
+ let layout={size:0}
+ for(let cols=1;cols<=n;cols++){
+  const rows=Math.ceil(n/cols),w=(2480-20*(cols-1))/cols,h=(1210-20*(rows-1))/rows
+  const size=Math.min(w/13.5,h/(largest+3.65)/1.34)
+  if(size>layout.size)layout={cols,rows,w,h,size}
+ }
+ const {cols,rows,w,h,size}=layout
+ box(0,0,2560,1440,'#e8eef6');box(0,0,2560,148,gold)
+ if(logo) c.drawImage(logo,28,2,144,144)
+ label('핀백  ·  팀 배정표',logo?184:40,74,66,1550)
+ label(n+'팀   /   총 '+count+'명',2516,74,49,700,navy,true)
+ groups.forEach((g,i)=>{
+  const row=Math.floor(i/cols),empty=Math.max(0,cols*(row+1)-n)
+  const x=40+(i%cols+empty/2)*(w+20),y=174+row*(h+20)
+  const u=h/(largest+3.65),pad=w*.045
+  c.save();c.beginPath()
+  if(c.roundRect)c.roundRect(x,y,w,h,Math.min(20,u*.36))
+  else c.rect(x,y,w,h)
+  c.clip()
+  box(x,y,w,h,white)
+  box(x,y,w,1.35*u,navy)
+  label((i+1)+'팀',x+pad,y+.67*u,size*1.18,w*.5,gold)
+  label(g.length+'명',x+w-pad,y+.67*u,size*.88,w*.36,white,true)
+  box(x,y+1.35*u,w,1.15*u,'#fff1bb')
+  label('핸디 '+teamBonus(g,max),x+pad,y+1.925*u,size*.85,w-2*pad,'#942b15')
+  g.forEach((p,j)=>{
+   const top=y+(2.5+j)*u
+   if(j%2)box(x,top,w,u,'#f4f7fb')
+   label(p.name,x+pad,top+u/2,size,w*.44)
+   label(scoreText(p),x+w-pad,top+u/2,size*.94,w*.445,navy,true,500)
+  })
+  box(x,y+h-1.15*u,w,1.15*u,'#d7e4f4')
+  label('보정합 '+Number(sum(g).toFixed(2)),x+pad,y+h-.575*u,size*.79,w*.46)
+  label('평균 '+avg(g).toFixed(1),x+w-pad,y+h-.575*u,size*.79,w*.425,navy,true)
+  c.restore()
+ })
+ label('에버(+개인 핸디)     ·     팀 핸디(+개인 핸디 합 → 총 핸디)',42,1411,28,1950,navy,false,500)
+ label('TEAM PIN 100',2516,1411,27,470,navy,true)
+ return canvas
+}
+
+async function teamPicture(){
+ const groups=copy(S.groups)
+ pop('<div id=teamPreview>전체 팀 이미지를 만드는 중…</div>')
+ const host=$('teamPreview')
+ try{
+  const logo=new Image()
+  logo.src='adaptive.png'
+  const canvas=drawTeams(groups,await logo.decode().then(()=>logo,()=>null))
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))
+  if(!blob)throw Error()
+  if(!d.open||!host.isConnected)return
+  const file=new File([blob],'핀백-팀배정-'+Date.now()+'.png',{type:'image/png'})
+  const url=URL.createObjectURL(file)
+  d.addEventListener('close',()=>{setTimeout(()=>URL.revokeObjectURL(url),60000);host.replaceChildren()},{once:true})
+  host.innerHTML='<b>팀 배정표 · '+groups.length+'팀 '+groups.flat().length+'명</b><img alt="전체 팀 배정 미리보기" style="width:100%;display:block;margin:12px 0"><section><button class=navy>공유</button><button class=sel>저장</button><button>복사</button></section><small role=status>가로 16:9 PNG · 이름과 점수가 포함됩니다.</small>'
+  host.querySelector('img').src=url
+  const [share,saveImage,duplicate]=host.querySelectorAll('button')
+  const note=msg=>host.querySelector('small').textContent=msg
+  share.hidden=!(navigator.share&&navigator.canShare?.({files:[file]}))
+  share.onclick=async()=>{
+   try{await navigator.share({files:[file]})}
+   catch(e){if(e.name!=='AbortError')note('이미지를 저장한 뒤 채팅방에 첨부해 주세요.')}
+  }
+  saveImage.onclick=()=>{
+   const a=document.createElement('a')
+   a.href=url;a.download=file.name;host.append(a);a.click();a.remove()
+   note('다운로드 폴더 또는 파일 앱을 확인하세요.')
+  }
+  duplicate.hidden=!(navigator.clipboard?.write&&window.ClipboardItem)
+  duplicate.onclick=async()=>{
+   try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);note('이미지를 복사했습니다. 채팅창에 붙여넣으세요.')}
+   catch{note('복사를 지원하지 않거나 권한이 없습니다. 저장을 이용하세요.')}
+  }
+ }catch{host.textContent='이미지를 만들지 못했습니다. 창을 닫고 다시 시도하세요.'}
+}
