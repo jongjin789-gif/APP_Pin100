@@ -20,13 +20,20 @@ const Phone={
  async scan(images){
  let worker
  const values=[],colors=[]
+ const timed=(job,ms)=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('OCR timeout')),ms)
+  job.then(resolve,reject).finally(()=>clearTimeout(timer))
+ })
  try{
  const url=file=>new URL(file,location.href).href
  await loadDigits().catch(()=>{})
  try{
- worker=await Tesseract.createWorker('eng',1,{workerPath:url('worker.min.js'),workerBlobURL:false,langPath:url('./'),corePath:url('tesseract-core-lstm.wasm.js'),gzip:false,cacheMethod:'none'})
- await worker.setParameters({tessedit_char_whitelist:'0123456789/',tessedit_pageseg_mode:'7'})
- }catch{if(!digitWeights)throw Error()}
+ const loading=Tesseract.createWorker('eng',1,{workerPath:url('worker.min.js'),workerBlobURL:false,langPath:url('./'),corePath:url('tesseract-core-lstm.wasm.js'),gzip:false,cacheMethod:'none'})
+ try{worker=await timed(loading,12000)}catch(e){
+  loading.then(w=>w.terminate()).catch(()=>{});throw e
+ }
+ await timed(worker.setParameters({tessedit_char_whitelist:'0123456789/',tessedit_pageseg_mode:'7'}),4000)
+ }catch{worker?.terminate();worker=null;if(!digitWeights)throw Error()}
  for(const image of images){
   if($('scanBtn'))$('scanBtn').textContent=(values.length+1)+' / '+images.length+' 인식 중'
   if(num(S.scores[values.length].v)){values.push('');colors.push('');continue}
@@ -34,10 +41,10 @@ const Phone={
   colors.push(row?.color)
   if(!row){values.push('');continue}
   let ocr
-  if(worker)try{ocr=(await worker.recognize(row.source)).data}catch{}
+  if(worker)try{ocr=(await timed(worker.recognize(row.source),5000)).data}catch{worker.terminate();worker=null}
   if(worker&&row.slash&&(!ocr||ocr.text.trim().length!==row.count||ocr.text.includes('/'))){
    try{
-    const full=(await worker.recognize(image)).data
+    const full=(await timed(worker.recognize(image),5000)).data
     const prefix=full.text.trim().split('/')[0]
     if(full.text.includes('/')&&num(prefix)&&prefix.length===row.count)ocr=full
    }catch{}

@@ -1,5 +1,5 @@
-const key='pin100-web-131-1'
-const paths=['./','index.html','digits.bin','handwriting.js','icon.png','adaptive.png','round-192.png','round-512.png','manifest.webmanifest','app.js','ios.js','pin100.png','xlsx.js','tesseract.min.js','worker.min.js','eng.traineddata','tesseract-core-lstm.wasm.js']
+const key='pin100-web-132-1'
+const paths=['./','index.html','digits.bin','strokes.bin','handwriting.js','icon.png','adaptive.png','round-192.png','round-512.png','manifest.webmanifest','app.js','ios.js','pin100.png','xlsx.js','tesseract.min.js','worker.min.js','eng.traineddata','tesseract-core-lstm.wasm.js']
 self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.addAll(paths.map(p=>new Request(p,{cache:'reload'})))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  await self.clients.claim()

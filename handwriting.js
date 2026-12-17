@@ -1,6 +1,25 @@
 // MNIST digit classifier. The input is a centered 16px-high glyph in a 20px square.
-let digitWeights
+let digitWeights,strokeWeights
+// Independent gradient orientation classifier, 6x6 cells with 8 bins each.
+function strokeCheck(values,digit){
+ if(!strokeWeights)return 0
+ const f=new Float32Array(288)
+ for(let y=1;y<19;y++)for(let x=1;x<19;x++){
+  const i=y*20+x,a=values[i+1]-values[i-1],b=values[i+20]-values[i-20]
+  const bin=(Math.round(Math.atan2(b,a)*8/Math.PI)+8)%8
+  f[(Math.floor((y-1)/3)*6+Math.floor((x-1)/3))*8+bin]+=Math.hypot(a,b)
+ }
+ const logits=strokeWeights.slice(2880)
+ f.forEach((v,i)=>{if(v)for(let j=0;j<10;j++)logits[j]+=Math.sqrt(v)*strokeWeights[i*10+j]})
+ return 1/logits.reduce((sum,x)=>sum+Math.exp(x-logits[digit]),0)
+}
 async function loadDigits(){
+ if(!strokeWeights){
+  try{
+   const r=await fetch('strokes.bin')
+   if(r.ok){const w=new Float32Array(await r.arrayBuffer());if(w.length===2890)strokeWeights=w}
+  }catch{}
+ }
  if(!digitWeights){
   const r=await fetch('digits.bin')
   if(!r.ok)throw Error()
@@ -105,7 +124,7 @@ function isSlash(a,{clean,w}){
 }
 function readDigit(a,{clean,w}){
  const height=a.b-a.t,width=a.r-a.l
- if(width/height<.19)return ['1',.98]
+ const narrow=width/height<.19
  const dw=Math.min(16,Math.max(3,Math.round(width*16/height)))
  const values=new Float32Array(400),left=Math.floor((20-dw)/2)
  // Area sample, then evaluate two stroke widths for ballpoint and marker writing.
@@ -121,7 +140,8 @@ function readDigit(a,{clean,w}){
  const thick=values.map((v,i)=>Math.min(1,v+.63*((values[i-1]||0)+(values[i+1]||0)+(values[i-20]||0)+(values[i+20]||0))))
  const p=classifyDigit(values),q=classifyDigit(thick),scores=p.map((v,i)=>.4*v+.6*q[i])
  const confidence=Math.max(...scores)
- return [String(scores.indexOf(confidence)),confidence]
+ const digit=narrow?'1':String(scores.indexOf(confidence))
+ return [digit,narrow ? .98 : confidence,strokeCheck(values,digit)]
 }
 function prepareScore(source){
  const ink=locateInk(source),{boxes,clean,w,h}=ink
@@ -136,11 +156,11 @@ function prepareScore(source){
  bw.putImageData(pixels,0,0)
  const g=paper(Math.ceil(width*scale)+32,Math.ceil(height*scale)+32)
  g.drawImage(bw.canvas,l,t,width,height,16,16,width*scale,height*scale)
- let guess='',confidence=1
+ let guess='',confidence=1,stroke=1
  if(digitWeights&&digits.length<=3){
   for(const a of digits){
-   const [digit,prob]=readDigit(a,ink)
-   guess+=digit;confidence=Math.min(confidence,prob)
+   const [digit,prob,check]=readDigit(a,ink)
+   stroke=Math.min(stroke,check);guess+=digit;confidence=Math.min(confidence,prob)
   }
  }
  // Judge color on the raw score only. Ignore the handicap after the slash.
@@ -152,11 +172,14 @@ function prepareScore(source){
   else if(Math.max(r,green,b)-Math.min(r,green,b)<34&&green<150)black++
  }
  const color=red>15&&red>black*.55?'red':black>15?'black':''
- return {guess,confidence,source:g.canvas,count:digits.length,slash:slash>0,color}
+ return {guess,confidence,stroke,source:g.canvas,count:digits.length,slash:slash>0,color}
 }
 // Use only complete three-digit scores confirmed by both recognizers.
 function chooseScore(row,ocr){
  const text=(ocr?.text||'').trim().split('/')[0]
+ // Do not fill a missing digit from OCR. Require two complete matching readings.
+ if(row.count===3&&/^(?:[12]\d{2}|300)$/.test(row.guess)&&row.confidence>=.96&&row.stroke>=.94&&
+    (!text||text===row.guess||(text.length<3&&row.guess.includes(text)&&ocr.confidence<50)))return row.guess
  if(row.count!==3||!num(text)||!/^([12]\d{2}|300)$/.test(text))return ''
  if(row.guess!==text||row.confidence<.85||ocr.confidence<70)return ''
  return text
