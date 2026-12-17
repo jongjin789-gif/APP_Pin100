@@ -78,7 +78,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.3.2</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.3.3</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -558,7 +558,7 @@ async function loadImg(f){let im=new Image();im.src=URL.createObjectURL(f);await
 async function setPhoto(f){if(busy)return alert("인식 완료 후 사진을 바꿔 주세요");let im=await loadImg(f);if(S.scores.some(p=>p.v!=='')&&!confirm('새 사진으로 바꾸고 기존 합산을 지울까요?'))return;await db('shot',f);img=im;zoom=1;S.cuts=null;S.scores=range(S.rows||4).map(emptyScore);S.rect=[0,0,0,0];frameHistory=[];draw()}
 async function photo(){
 if(!S.scores.length)S.scores=range(S.rows||4).map(emptyScore);S.rows=S.scores.length;save();if(!img){let f=await db('shot');if(f)img=await loadImg(f);if(page!=2)return}
-root.innerHTML=head('정기전 합산',B('초기화','clearShot()'))+'<section>'+B('사진 촬영',"pick('image/*',setPhoto,true)",'navy')+B('앨범에서 선택',"pick('image/*',setPhoto)")+'</section>'+(img?'<div class=r><small id=guide>점수 열을 드래그하세요</small>'+B('전체 보기','scale(0)')+''+B('−','scale(-.5)')+B('＋','scale(.5)')+'</div><div id=viewport style="overflow:auto;height:40vh;display:flex;background:#e7ebf1;margin:8px 0"><canvas id=shot style="margin:auto;flex:none"></canvas></div><section id=tools><button onclick="photoTool(0)">테두리</button><button onclick="photoTool(1)">간격 조절</button><button onclick="photoTool(2)">사진 이동</button></section><section class=frameActions>'+B('실행 취소','undoFrame()')+B('균등 분배','resetCuts()')+B('테두리 삭제','deleteFrame()','red')+'</section><section>'+'<button id=scanBtn onclick="scan()">'+(busy?'인식 중…':'빈칸만 자동 인식')+'</button>'+'</section>':'')+'<section>인원수<input type=text inputmode=numeric enterkeyhint=done maxlength=2 id=rows placeholder="1~60" value="'+(S.scores.length||S.rows||'')+'" onfocus="closeRaw();this.select()" oninput="resizeRows(false)" onchange="resizeRows(true)" onkeydown="if(event.key===&quot;Enter&quot;){this.blur();focusRaw(0)}">명'+B('직접 입력','startRaw()','navy')+'</section><small>세 자리는 자동 이동 · 한두 자리는 이동 또는 완료를 누르세요.</small><div id=readings></div><section>'+B('＋ 직접 추가',"addRaw()")+'</section><div class=navy id=total style="position:sticky;bottom:0;padding:16px;border-radius:14px;text-align:center;font-size:18px"></div>'
+root.innerHTML=head('정기전 합산',B('초기화','clearShot()'))+'<section>'+B('사진 촬영',"pick('image/*',setPhoto,true)",'navy')+B('앨범에서 선택',"pick('image/*',setPhoto)")+'</section>'+(img?'<div class=r><small id=guide>점수 열을 드래그하세요</small>'+B('전체 보기','scale(0)')+''+B('−','scale(-.5)')+B('＋','scale(.5)')+'</div><div id=viewport style="overflow:auto;height:40vh;display:flex;background:#e7ebf1;margin:8px 0"><canvas id=shot style="margin:auto;flex:none"></canvas></div><section id=tools><button onclick="photoTool(0)">테두리</button><button onclick="photoTool(1)">간격 조절</button><button onclick="photoTool(2)">사진 이동</button></section><section class=frameActions>'+B('실행 취소','undoFrame()')+B('균등 분배','resetCuts()')+B('테두리 삭제','deleteFrame()','red')+'</section><section>'+'<button id=scanBtn onclick="scan()">'+(busy?'인식 중…':'빈칸만 자동 인식')+'</button>'+'</section>':'')+'<section>인원수<input type=text inputmode=numeric enterkeyhint=done maxlength=2 id=rows placeholder="1~60" value="'+(S.scores.length||S.rows||'')+'" onfocus="closeRaw();this.select()" oninput="resizeRows(false)" onchange="resizeRows(true)" onkeydown="if(event.key===&quot;Enter&quot;){this.blur();focusRaw(0)}">명'+B('직접 입력','startRaw()','navy')+'</section><section>'+B('점수 붙여넣기','pasteScores()')+'</section><small>세 자리는 자동 이동 · 한두 자리는 이동 또는 완료를 누르세요.</small><div id=readings></div><section>'+B('＋ 직접 추가',"addRaw()")+'</section><div class=navy id=total style="position:sticky;bottom:0;padding:16px;border-radius:14px;text-align:center;font-size:18px"></div>'
 if(img){let c=$('shot');let ratio=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight))
 c.width=Math.max(1,Math.round(img.naturalWidth*ratio));c.height=Math.max(1,Math.round(img.naturalHeight*ratio))
 photoTool(0);scale(0);let coord=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height].map(x=>Math.max(0,Math.min(1,x)))}
@@ -729,6 +729,27 @@ function closeRaw(){
  if($('total'))$('total').style.bottom='0'
 }
 function confirmed(p){return num(p.v)&&!p.pending}
+function pasteScores(){
+ if(busy||!resizeRows(true))return
+ closeRaw()
+ pop('<h3>점수 붙여넣기</h3><p>순서대로 '+S.rows+'명 전체 점수를 공백이나 줄바꿈으로 구분해 주세요. 150/162는 150점으로 읽습니다. 기존 점수는 유지합니다.</p><textarea id="bulk" style="width:100%;font-size:18px;user-select:text;-webkit-user-select:text" rows="3"></textarea><p id="bulkInfo"></p><section><button id="applyBulk" class="navy" disabled>빈칸 채우기</button></section>')
+ const field=$('bulk'),apply=$('applyBulk')
+ field.oninput=()=>{
+  const tokens=field.value.trim().replace(/\s*\/\s*/g,'/').split(/[\s,]+/)
+  apply.disabled=true
+  if(tokens.length!==S.rows||!tokens.every(t=>/^\d{1,3}(?:\/\d{1,3})?$/.test(t)&&num(t.split('/')[0]))){
+   $('bulkInfo').textContent='0~300점으로 '+S.rows+'명 모두 입력해 주세요.'
+   return
+  }
+  const next=S.scores.map((p,i)=>p.v!==''?p:{v:tokens[i].split('/')[0]})
+  const count=next.filter((p,i)=>p!==S.scores[i]).length
+  $('bulkInfo').textContent=next.map(p=>p.v).join(' · ')+' → 합계 '+next.reduce((s,p)=>s+Number(p.v),0)+'점'
+  apply.disabled=!count
+  apply.textContent=count?'빈칸 '+count+'개 채우기':'빈칸이 없습니다'
+  apply.onclick=()=>{S.scores=next;save();d.close();readings();$('readings').scrollIntoView()}
+ }
+ field.focus()
+}
 function startRaw(){
  if(!resizeRows(true))return
  const next=S.scores.findIndex(p=>!confirmed(p))

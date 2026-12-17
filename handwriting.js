@@ -54,7 +54,7 @@ function paper(w,h){
  return g
 }
 // Local background subtraction compensates for shadows without discarding faint pencil lines.
-function locateInk(source){
+function locateInk(source,level=.24){
  const {width:w,height:h}=source,stride=w+1
  const data=source.getContext('2d').getImageData(0,0,w,h).data
  const integral=new Float64Array(stride*(h+1)),grey=new Float32Array(w*h)
@@ -75,15 +75,26 @@ function locateInk(source){
  }
  let peak=255,tail=0
  while(peak>0&&(tail+=hist[peak])<w*h*.006)peak--
- const ink=new Uint8Array(w*h),threshold=Math.max(5,peak*.24)
+ const ink=new Uint8Array(w*h),threshold=Math.max(5,peak*level)
  for(let i=0;i<ink.length;i++)ink[i]=+(diff[i]>=threshold)
  // Remove long rulings, then reject isolated specks by component size.
- for(let y=0;y<h;y++)if(ink.subarray(y*w,y*w+w).reduce((a,b)=>a+b)>w*.82)ink.fill(0,y*w,y*w+w)
- for(let x=0;x<w;x++){
-  let n=0
-  for(let j=x;j<ink.length;j+=w)n+=ink[j]
-  if(n>h*.9&&(x<w*.05||x>w*.95))for(let j=x;j<ink.length;j+=w)ink[j]=0
+ // Detect slanted grid lines in a narrow band. Clear the margin only
+ // when ink spans most of the edge, preserving short strokes of a leading 1.
+ function trimEdge(vertical,reverse){
+  const len=vertical?h:w,depth=vertical?w:h
+  const idx=(i,j)=>{const k=reverse?depth-1-j:j;return vertical?i*w+k:k*w+i}
+  const limit=Math.floor(depth*.105),radius=Math.max(1,Math.round(depth*.012))
+  let end=-1
+  for(let j=0;j<limit;j++){
+   let hits=0
+   for(let i=0;i<len;i++){
+    for(let k=Math.max(0,j-radius);k<=j+radius;k++)if(ink[idx(i,k)]){hits++;break}
+   }
+   if(hits>len*(vertical ? .76 : .63))end=j
+  }
+  if(end>=0)for(let i=0;i<len;i++)for(let j=0;j<=end+radius;j++)ink[idx(i,j)]=0
  }
+ for(const reverse of [false,true]){trimEdge(false,reverse);trimEdge(true,reverse)}
  const clean=new Uint8Array(w*h),stack=new Int32Array(w*h)
  for(let i=0;i<ink.length;i++){
   if(!ink[i])continue
@@ -143,8 +154,8 @@ function readDigit(a,{clean,w}){
  const digit=narrow?'1':String(scores.indexOf(confidence))
  return [digit,narrow ? .98 : confidence,strokeCheck(values,digit)]
 }
-function prepareScore(source){
- const ink=locateInk(source),{boxes,clean,w,h}=ink
+function prepareScore(source,level){
+ const ink=locateInk(source,level),{boxes,clean,w,h}=ink
  if(!boxes.length)return null
  const slash=[3,2,1].find(i=>boxes.length>=4&&i<boxes.length-1&&isSlash(boxes[i],ink))
  const digits=slash>0?boxes.slice(0,slash):boxes
@@ -183,4 +194,22 @@ function chooseScore(row,ocr){
  if(row.count!==3||!num(text)||!/^([12]\d{2}|300)$/.test(text))return ''
  if(row.guess!==text||row.confidence<.85||ocr.confidence<70)return ''
  return text
+}
+
+// Retry blurred marker strokes at two narrower thresholds. Never use
+// a partial score or decide a disagreement by picking a higher confidence.
+function boardRetry(image,row,ocr){
+ const text=(ocr?.text||'').trim().split('/')[0]
+ const votes=new Set()
+ if(row.count===3&&row.confidence>.85)votes.add(row.guess)
+ let accepted=''
+ for(const level of [.39,.54]){
+  const alt=prepareScore(image,level)
+  if(!alt||alt.count!==3||alt.slash!==row.slash)continue
+  if(alt.confidence>.85)votes.add(alt.guess)
+  if(alt.guess!==text&&text.length>=3)continue
+  const result=chooseScore(alt,ocr)
+  if(result)accepted=result
+ }
+ return votes.size===1&&votes.has(accepted)?accepted:''
 }

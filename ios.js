@@ -49,7 +49,7 @@ const Phone={
     if(full.text.includes('/')&&num(prefix)&&prefix.length===row.count)ocr=full
    }catch{}
   }
-  values.push(chooseScore(row,ocr))
+  values.push(chooseScore(row,ocr)||boardRetry(image,row,ocr))
   await new Promise(done=>setTimeout(done,0))
  }
  // All-black sheets are common. Only cross-check black ink when red is also present.
