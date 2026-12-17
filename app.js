@@ -11,7 +11,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.4</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.5</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -213,7 +213,7 @@ function addScore(register){
  chosen.clear();entry='';draw();if(register&&open)pad()
 }
 function closePad(){$('pad')?.remove();root.style.paddingBottom=''}
-function pad(){if($('pad'))return closePad();root.insertAdjacentHTML('beforeend','<div id=pad class=pad>'+[1,2,3,4,5,6,7,8,9,'⌫',0,'↵ 등록'].map((x,i)=>B(x,'digit('+i+')',i==11?'navy':'')).join('')+'</div>');root.style.paddingBottom='260px'}
+function pad(){if($('pad'))return closePad();root.insertAdjacentHTML('beforeend','<div id=pad class=pad>'+[1,2,3,4,5,6,7,8,9,'⌫',0,'↵ 등록'].map((x,i)=>B(x,'digit('+i+')',i==11?'navy':'')).join('')+'</div>');root.style.paddingBottom=($('pad').offsetHeight+16)+'px'}
 function digit(i){if(i==11)return addScore(1);entry=i===9?entry.slice(0,-1):(entry+(i===10?0:i+1)).slice(0,3);$('entry').value=entry}
 document.addEventListener('keydown',e=>{if(page!==3||d.open)return;if(e.key==='Enter'){e.preventDefault();addScore(1)}else if(/^\d$/.test(e.key))digit(+e.key?+e.key-1:10);else if(e.key==='Backspace')digit(9)})
 function limit(f,i){
@@ -403,3 +403,16 @@ for(let k=0;k<b.length;k+=4){let l=Math.min(b[k],b[k+1],b[k+2]);b[k]=b[k+1]=b[k+
 busy=true;toast('점수 인식 중…');Phone.scan(chunks.join(','))}
 function scanned(vals){busy=false;S.scores=crops.map((crop,i)=>{let raw=(vals[i]||'').replace(/\s/g,''),s=raw.split('/')[0];return {crop,raw,v:num(s)?s:''}});save();if(page===2){readings();$('readings').scrollIntoView()}toast('사진과 원점수를 확인하세요')}
 draw()
+
+for(const event of ['selectstart','contextmenu']){
+ document.addEventListener(event,e=>{
+  if(e.target instanceof Element&&!e.target.closest('input:read-write,textarea:read-write,select,[contenteditable=true],a[href]'))e.preventDefault()
+ })
+}
+window.addEventListener('resize',()=>{
+ const pad=$('pad')||$('rawPad')
+ if(!pad)return
+ const raw=pad.id==='rawPad'
+ root.style.paddingBottom=(pad.offsetHeight+(raw?80:16))+'px'
+ if(raw)$('total').style.bottom=pad.offsetHeight+'px'
+})
