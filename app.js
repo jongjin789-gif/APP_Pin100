@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),root=document.querySelector('main'),d=do
 let S=JSON.parse(localStorage.pin||'null')||{people:[],n:7,sort:1,groups:[],buy:[],reg:[],f:blank(),at:0,target:'',scores:[],rect:[0,0,1,1],rows:4},page=0,q='',chosen=new Set(),timer
 function save(){try{localStorage.pin=JSON.stringify(S)}catch(e){alert('저장 공간을 확인하세요')}}
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
-function pop(html){d.innerHTML=html+'<section>'+B('닫기','d.close()')+'</section>';if(!d.open)d.showModal()}
+function pop(html){d.classList.remove('memberBox');d.innerHTML=html+'<section>'+B('닫기','d.close()')+'</section>';if(!d.open)d.showModal()}
 function back(){if($('rawPad'))return closeRaw();if(d.open)return d.close();if($('pad'))return closePad();if(!page)return void 0;go([0,0,0,0,0,1,1,5][page])}
 function go(i){deleteSet.clear();closeRaw();swap=null;page=i;d.close();draw();scrollTo(0,0)}
 function draw(){root.classList.toggle('home',page===0);save();[home,team,photo,lotto,bowl,edit,result,files][page]()}
@@ -11,7 +11,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.5</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.6</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -81,7 +81,30 @@ function removeMembers(){
  deleteSet.clear();draw();toast(names.length+'명 삭제 완료')
 }
 function member(i,k){let p=S.people[i]||{name:'',a:'',kind:k?'게스트':'회원'}
-pop('<h3>참가자 '+(i<0?'등록':'수정')+'</h3><label>소속</label><select id=kind><option>회원<option>게스트</select><input id=nm placeholder="이름" maxlength=40><input id=av placeholder="에버리지 (선택)" inputmode=decimal><section><select id=sex aria-label="성별"><option value="">성별 미지정</option><option value="남">남</option><option value="여">여</option></select><input id=hand inputmode=numeric placeholder="개인 핸디"></section><small>개인 핸디 0~300점 · 빈칸은 0점</small><br>'+B('저장','put('+i+')','navy'));$('kind').value=p.kind;$('nm').value=p.name;$('av').value=p.a;$('sex').value=p.sex||'';$('hand').value=p.h??'';$('nm').focus()}
+d.classList.add('memberBox')
+d.innerHTML='<div class=memberFields><h3 tabindex="-1" autofocus>참가자 '+(i<0?'등록':'수정')+'</h3>'+
+ '<label class=full>이름<input id=nm placeholder="이름" maxlength=40></label>'+
+ '<label>소속<select id=kind><option>회원<option>게스트</select></label>'+
+ '<label>성별<select id=sex><option value="">미지정</option><option>남</option><option>여</option></select></label>'+
+ '<label>에버리지<input id=av inputmode=decimal placeholder="선택"></label>'+
+ '<label>개인 핸디<input id=hand inputmode=numeric placeholder="빈칸은 0점"></label></div>'+
+ '<div class=memberActions>'+B('닫기','d.close()')+B('저장','put('+i+')','navy')+'</div>'
+$('kind').value=p.kind;$('nm').value=p.name;$('av').value=p.a;$('sex').value=p.sex||'';$('hand').value=p.h??''
+fitMember()
+d.showModal()
+if(i<0)$('nm').focus({preventScroll:true})
+
+}
+function fitMember(){
+ if(!d.classList.contains('memberBox'))return
+ const v=window.visualViewport
+ d.style.setProperty('--visibleHeight',(v?.height??innerHeight)+'px')
+ d.style.setProperty('--visibleTop',(v?.offsetTop??0)+'px')
+ const el=document.activeElement
+ if(d.open&&el?.closest('.memberFields'))el.scrollIntoView({block:'nearest'})
+}
+window.visualViewport?.addEventListener('resize',fitMember)
+window.visualViewport?.addEventListener('scroll',fitMember)
 function valid(a){return a===''||/^\d{1,3}(\.\d+)?$/.test(a)&&+a<=300}
 function put(i){let name=$('nm').value.trim(),a=$('av').value.trim()
 if(!name||/^[=+@-]/.test(name)||S.people.some((p,j)=>i!=j&&p.name===name)||!valid(a))return alert('이름 중복·공란 또는 에버리지(0~300)를 확인하세요.')
