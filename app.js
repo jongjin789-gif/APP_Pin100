@@ -78,7 +78,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.3.4</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.3.5</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -561,6 +561,7 @@ if(!S.scores.length)S.scores=range(S.rows||4).map(emptyScore);S.rows=S.scores.le
 root.innerHTML=head('정기전 합산',B('초기화','clearShot()'))+'<section>'+B('사진 촬영',"pick('image/*',setPhoto,true)",'navy')+B('앨범에서 선택',"pick('image/*',setPhoto)")+'</section>'+(img?'<div class=r><small id=guide>점수 열을 드래그하세요</small>'+B('전체 보기','scale(0)')+''+B('−','scale(-.5)')+B('＋','scale(.5)')+'</div><div id=viewport style="overflow:auto;height:40vh;display:flex;background:#e7ebf1;margin:8px 0"><canvas id=shot style="margin:auto;flex:none"></canvas></div><section id=tools><button onclick="photoTool(0)">테두리</button><button onclick="photoTool(1)">간격 조절</button><button onclick="photoTool(2)">사진 이동</button></section><section class=frameActions>'+B('실행 취소','undoFrame()')+B('균등 분배','resetCuts()')+B('테두리 삭제','deleteFrame()','red')+'</section><section>'+'<button id=scanBtn onclick="scan()">'+(busy?'인식 중…':'빈칸만 자동 인식')+'</button>'+'</section>':'')+'<section>인원수<input type=text inputmode=numeric enterkeyhint=done maxlength=2 id=rows placeholder="1~60" value="'+(S.scores.length||S.rows||'')+'" onfocus="closeRaw();this.select()" oninput="resizeRows(false)" onchange="resizeRows(true)" onkeydown="if(event.key===&quot;Enter&quot;){this.blur();focusRaw(0)}">명'+B('직접 입력','startRaw()','navy')+'</section><section>'+B('점수 붙여넣기','pasteScores()')+'</section><small>세 자리는 자동 이동 · 한두 자리는 이동 또는 완료를 누르세요.</small><div id=readings></div><section>'+B('＋ 직접 추가',"addRaw()")+'</section><div class=navy id=total style="position:sticky;bottom:0;padding:16px;border-radius:14px;text-align:center;font-size:18px"></div>'
 if(img){let c=$('shot');let ratio=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight))
 c.width=Math.max(1,Math.round(img.naturalWidth*ratio));c.height=Math.max(1,Math.round(img.naturalHeight*ratio))
+bindPhotoGestures($('viewport'),c)
 photoTool(0);scale(0);let coord=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height].map(x=>Math.max(0,Math.min(1,x)))}
 c.onpointerdown=e=>{
  if(!e.isPrimary||tool===2||busy)return
@@ -640,11 +641,56 @@ function rowEdges(){
  return S.cuts?.length===S.rows+1?S.cuts.slice():range(S.rows+1).map(i=>i/S.rows)
 }
 function resetCuts(){if(busy)return;if(S.cuts)rememberFrame();S.cuts=null;save();paint();previewRows();toast('균등하게 나눴습니다')}
+function bindPhotoGestures(box,c){
+ const fingers=new Map()
+ let start
+ function measure(){
+  const [a,b=a]=fingers.values()
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,gap:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+ }
+ function anchor(){
+  if(!fingers.size){start=null;return}
+  const p=measure(),r=c.getBoundingClientRect()
+  start={gap:p.gap,z:zoom,u:(p.x-r.left)/r.width,v:(p.y-r.top)/r.height}
+ }
+ box.onpointerdown=e=>{
+  if(tool!==2||fingers.size>=2||e.button!==0)return
+  box.setPointerCapture(e.pointerId)
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  anchor()
+ }
+ box.onpointermove=e=>{
+  if(tool!==2||!fingers.has(e.pointerId))return
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  const p=measure()
+  const next=Math.max(1,Math.min(12,start.z*p.gap/start.gap))
+  if(zoom!==next){
+   zoom=next
+   const ratio=img.naturalWidth/img.naturalHeight
+   const width=zoom*Math.min(box.clientWidth,box.clientHeight*ratio)
+   c.style.width=width+'px';c.style.height=width/ratio+'px'
+  }
+  // Keep the same image pixel under the moving midpoint, including after a finger lifts.
+  const r=c.getBoundingClientRect()
+  box.scrollLeft+=r.left+start.u*r.width-p.x
+  box.scrollTop+=r.top+start.v*r.height-p.y
+ }
+ box.onpointerup=box.onpointercancel=box.onlostpointercapture=e=>{
+  if(!fingers.delete(e.pointerId))return
+  anchor()
+  if(!fingers.size&&tool===2)paint()
+ }
+ box.resetGesture=()=>{fingers.clear();start=null}
+}
 function photoTool(n){
  if(n===1&&!S.rect[2])return toast('먼저 테두리를 그려 주세요')
  drag=null;tool=n
- $('shot').style.touchAction=n===2?'auto':'none'
- $('guide').textContent=['점수 열을 드래그하세요','선을 위아래로 옮기세요','사진을 밀어 이동하세요'][n]
+ const box=$('viewport')
+ box.resetGesture()
+ box.style.touchAction=n===2?'none':'auto'
+ box.style.overflowAnchor='none'
+ $('shot').style.touchAction='none'
+ $('guide').innerHTML=['점수 열을 드래그하세요','선을 위아래로 옮기세요','두 손가락 확대·축소<br>한 손가락 이동'][n]
  Array.from($('tools').children).forEach((b,i)=>b.classList.toggle('sel',i===n))
  paint()
 }
