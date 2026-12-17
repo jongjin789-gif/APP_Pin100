@@ -13,7 +13,10 @@ async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
 root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>TEAM PIN 100</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>PIN 100　·　SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
-const people=()=>S.people.filter(p=>p.on),sum=g=>g.reduce((t,p)=>t+Number(p.a),0),avg=g=>sum(g)/g.length
+const hdOf=p=>Number(p.h||0)
+const effective=p=>Number(p.a)+hdOf(p)
+const scoreText=p=>(p.a===''?'—':p.a)+'(+'+hdOf(p)+')'
+const people=()=>S.people.filter(p=>p.on),sum=g=>g.reduce((t,p)=>t+effective(p),0),avg=g=>sum(g)/g.length
 function team(){if(Math.abs(S.sort)===4){S.checkedLast=true;S.sort=1;save()}root.innerHTML='<div class=fixed>'+head('팀 매칭',B('편집','go(5)'))+'<input type=search placeholder="이름 검색" value="'+esc(q)+'" oninput="q=this.value;renderAttendees()"><section class=compact><b id=count></b>'+B('전체 선택','setAttendance(true)')+B('전체 해제','setAttendance(false)')+'</section><section>팀 수'+B('−','change(S.n-1)')+'<input id=n inputmode=numeric style="text-align:center" onchange="change(+this.value)" value="'+S.n+'">'+B('＋','change(S.n+1)')+B('배치','place()','navy')+'</section>'+(S.groups.length?B('저장된 배치 보기 ›','go(6)'):'')+'<table><tr>'+['선택','이름','에버','구분'].map((x,i)=>'<th style="width:25%" class="'+((i?Math.abs(S.sort)===i:S.checkedLast)?'on':'')+'" onclick="sortBy('+i+')">'+x+(i===0?(S.checkedLast?' 켬':' 끔'):Math.abs(S.sort)===i?(S.sort>0?' ▲':' ▼'):' ↕')+'</th>').join('')+'</tr></table></div><div id=list></div>';renderAttendees()}
 function change(n){S.n=Number.isInteger(n)?Math.max(1,Math.min(n,Math.max(100,S.people.length))):1;$('n').value=S.n;save()}
 function sortBy(i){
@@ -42,15 +45,15 @@ a.sort((x,y)=>{
  return Math.sign(S.sort)*(z===2?x.a-y.a:z===3?x.kind.localeCompare(y.kind,'ko'):name)||name
 })
 $('count').innerText='선택 '+people().length+' / '+S.people.length+'명'
-$('list').innerHTML=a.length?'<table style="table-layout:fixed">'+a.map(p=>'<tr onclick="toggleAttendance('+p.i+')"><td><input type=checkbox '+(p.on?'checked':'')+'><td>'+esc(p.name)+'<td>'+(p.a===''?'—':p.a)+'<td><small>'+p.kind+'</small></tr>').join('')+'</table>':empty(q?'검색 결과가 없습니다':'편집에서 회원을 추가하거나<br>엑셀·CSV 명단을 가져오세요.')}
+$('list').innerHTML=a.length?'<table style="table-layout:fixed">'+a.map(p=>'<tr onclick="toggleAttendance('+p.i+')"><td><input type=checkbox '+(p.on?'checked':'')+'><td>'+esc(p.name)+'<td>'+scoreText(p)+'<td><small>'+p.kind+'</small></tr>').join('')+'</table>':empty(q?'검색 결과가 없습니다':'편집에서 회원을 추가하거나<br>엑셀·CSV 명단을 가져오세요.')}
 const deleteSet=new Set()
 function edit(){
  root.innerHTML='<div class=fixed>'+head('회원 편집',B('완료','back()'))+
  '<section>'+B('＋ 회원','member(-1,0)','navy')+B('＋ 게스트','member(-1,1)')+B('엑셀 · CSV','go(7)')+'</section>'+
  '<section class=compact>'+B('전체 선택','markMembers(true)')+B('전체 해제','markMembers(false)')+
  '<button class=red id=removeBatch onclick="removeMembers()"></button></section></div>'+
- (S.people.length?'<table id=roster><tr><th>선택<th>구분<th>이름<th>에버<th>관리</tr>'+
- S.people.map((p,i)=>'<tr onclick="toggleMember('+i+')"><td><input type=checkbox aria-label="'+esc(p.name)+' 삭제 선택"><td>'+p.kind+'<td>'+esc(p.name)+'<td>'+p.a+'<td>'+B('수정','event.stopPropagation();member('+i+')')+'</tr>').join('')+'</table>':empty('등록된 회원이 없습니다.'))
+ (S.people.length?'<table id=roster><tr><th>선택<th>소속<th>이름<th>에버(+핸디)<th>관리</tr>'+
+ S.people.map((p,i)=>'<tr onclick="toggleMember('+i+')"><td><input type=checkbox aria-label="'+esc(p.name)+' 삭제 선택"><td>'+p.kind+'<td>'+esc(p.name)+(p.sex?' · '+p.sex:'')+'<td>'+scoreText(p)+'<td>'+B('수정','event.stopPropagation();member('+i+')')+'</tr>').join('')+'</table>':empty('등록된 회원이 없습니다.'))
  refreshMarks()
 }
 function refreshMarks(){
@@ -78,18 +81,22 @@ function removeMembers(){
  deleteSet.clear();draw();toast(names.length+'명 삭제 완료')
 }
 function member(i,k){let p=S.people[i]||{name:'',a:'',kind:k?'게스트':'회원'}
-pop('<h3>참가자 '+(i<0?'등록':'수정')+'</h3><select id=kind><option>회원<option>게스트</select><input id=nm placeholder="이름" maxlength=40><input id=av placeholder="에버리지 (선택)" inputmode=decimal>'+B('저장','put('+i+')','navy'));$('kind').value=p.kind;$('nm').value=p.name;$('av').value=p.a;$('nm').focus()}
+pop('<h3>참가자 '+(i<0?'등록':'수정')+'</h3><label>소속</label><select id=kind><option>회원<option>게스트</select><input id=nm placeholder="이름" maxlength=40><input id=av placeholder="에버리지 (선택)" inputmode=decimal><section><select id=sex aria-label="성별"><option value="">성별 미지정</option><option value="남">남</option><option value="여">여</option></select><input id=hand inputmode=numeric placeholder="개인 핸디"></section><small>개인 핸디 0~300점 · 빈칸은 0점</small><br>'+B('저장','put('+i+')','navy'));$('kind').value=p.kind;$('nm').value=p.name;$('av').value=p.a;$('sex').value=p.sex||'';$('hand').value=p.h??'';$('nm').focus()}
 function valid(a){return a===''||/^\d{1,3}(\.\d+)?$/.test(a)&&+a<=300}
 function put(i){let name=$('nm').value.trim(),a=$('av').value.trim()
 if(!name||/^[=+@-]/.test(name)||S.people.some((p,j)=>i!=j&&p.name===name)||!valid(a))return alert('이름 중복·공란 또는 에버리지(0~300)를 확인하세요.')
-S.people[i<0?S.people.length:i]={name,a:a===''?'':+a,kind:$('kind').value,on:S.people[i]?.on||false};d.close();draw()}
+const h=$('hand').value.trim()
+if(h&&!num(h))return alert('개인 핸디는 0~300 사이 정수로 입력하세요.')
+S.people[i<0?S.people.length:i]={...S.people[i],sex:$('sex').value,h:h===''?'':+h,name,a:a===''?'':+a,kind:$('kind').value,on:S.people[i]?.on||false};d.close();draw()}
 function shuffle(a){for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let compare=false,prev=null,swap=null
 function place(retry=false){
 let players=copy(retry?S.groups.flat():people()),n=retry?S.groups.length:S.n
 if(n>players.length||!n)return alert('참석자를 팀 수 이상 선택하세요.')
 for(let p of players)if(p.a===''){let v=prompt(p.name+' 님의 배치용 에버리지 (0~300)','150');if(v===null)return;if(!v||!valid(v))return alert('에버리지를 확인하세요');p.a=+v}
-players.sort((a,b)=>b.a-a.a)
+// Freeze each handicap so saved results and reshuffles retain the original values.
+players.forEach(p=>p.h=hdOf(p))
+players.sort((a,b)=>effective(b)-effective(a))
 let best=Infinity,found
 for(let t=0;t<Math.min(3500,Math.ceil(150000/players.length));t++){
  let g=range(n).map(()=>[])
@@ -108,10 +115,11 @@ if(n>1&&S.groups[0]?.[0]?.name===mix[0][0].name)mix.push(mix.shift())
 swap=null;prev=S.groups;S.groups=mix;compare=false;go(6)}
 function result(){
 let g=S.groups,max=Math.max(...g.map(sum)),fmt=x=>+x.toFixed(2)
-root.innerHTML='<div class=fixed>'+head('팀 매칭','<small>✓ 저장됨</small>')+'<div class=r><b>'+g.flat().length+'명 · '+g.length+'팀</b>'+(prev?.length?B('이전 배치','restore()'):'')+B('다시 배치','place(true)','navy')+'</div><section>'+B('팀별 명단','compare=false;result()',compare?'':'sel')+B('전체 비교','compare=true;result()',compare?'sel':'')+'</section></div>'+(compare?'<table><tr><th>팀<th>인원<th>합계<th>평균<th>핸디</tr>':'<div class=grid>')+g.map((a,i)=>{
-let hd=fmt(max-sum(a)),v=avg(a).toFixed(1),t=fmt(sum(a))
-return compare?'<tr><td>'+(i+1)+'팀<td>'+a.length+'명<td>'+t+'<td>'+v+'<td class=red>+'+hd+'</tr>':'<div class=card><div class="r sel">'+(i+1)+'팀<small>'+a.length+'명</small>핸디 +'+hd+'</div>'+a.map((p,j)=>'<div onclick="switchPlayer('+i+','+j+')" class="r '+(swap?.[0]===i&&swap?.[1]===j?'sel':'')+'">'+esc(p.name)+'<b>'+p.a+'</b></div>').join('')+'<div class=r style="background:#eff3fa"><small>합계 '+t+'</small><small>평균 '+v+'</small></div></div>'
-}).join('')+(compare?'</table><p>최고 합계 '+fmt(max)+'점에 맞춰 핸디를 더합니다.</p>':'</div>')+'<footer>선수 두 명을 차례로 눌러 교체하세요.<br>← 참석자 변경 후 배치를 누르면 새 명단을 반영합니다.</footer>'}
+root.innerHTML='<div class=fixed>'+head('팀 매칭','<small>✓ 저장됨</small>')+'<div class=r><b>'+g.flat().length+'명 · '+g.length+'팀</b>'+(prev?.length?B('이전 배치','restore()'):'')+B('다시 배치','place(true)','navy')+'</div><section>'+B('팀별 명단','compare=false;result()',compare?'':'sel')+B('전체 비교','compare=true;result()',compare?'sel':'')+'</section></div>'+(compare?'<table><tr><th>팀<th>인원<th>보정합<th>평균<th>팀(+개인) = 합</tr>':'<div class=grid>')+g.map((a,i)=>{
+let teamH=fmt(max-sum(a)),personal=a.reduce((t,p)=>t+hdOf(p),0)
+let hd=teamH+'(+'+personal+') = '+fmt(teamH+personal),v=avg(a).toFixed(1),t=fmt(sum(a))
+return compare?'<tr><td>'+(i+1)+'팀<td>'+a.length+'명<td>'+t+'<td>'+v+'<td class=red>'+hd+'</tr>':'<div class=card><div class="r sel">'+(i+1)+'팀<small>'+a.length+'명</small></div><div class=bonus>핸디 '+hd+'</div>'+a.map((p,j)=>'<div onclick="switchPlayer('+i+','+j+')" class="r '+(swap?.[0]===i&&swap?.[1]===j?'sel':'')+'">'+esc(p.name)+'<b>'+scoreText(p)+'</b></div>').join('')+'<div class=r style="background:#eff3fa"><small>보정합 '+t+'</small><small>평균 '+v+'</small></div></div>'
+}).join('')+(compare?'</table><p>최고 합계 '+fmt(max)+'점에 맞춰 핸디를 더합니다.</p>':'</div>')+'<footer>핸디는 팀 핸디(+개인 합) = 총 핸디입니다.<br>보정합과 평균에는 개인 핸디가 포함됩니다.<br>선수 두 명을 차례로 눌러 교체하세요.<br>← 참석자 변경 후 배치를 누르면 새 명단을 반영합니다.</footer>'}
 function switchPlayer(i,j){
 let g=S.groups
 if(!swap){swap=[i,j];result();return toast('교체할 다른 팀 선수를 누르세요')}
@@ -119,15 +127,15 @@ let [x,y]=swap;swap=null
 if(x!==i){
 if((j===0)!==(y===0)){result();return alert('상위 선수는 각 팀 첫 번째 선수끼리만 교체할 수 있습니다.')}
 if(confirm(g[i][j].name+' ↔ '+g[x][y].name+' 교체할까요?')){
-prev=copy(g);[g[x][y],g[i][j]]=[g[i][j],g[x][y]];g.forEach(a=>a.sort((a,b)=>b.a-a.a));save()}}
+prev=copy(g);[g[x][y],g[i][j]]=[g[i][j],g[x][y]];g.forEach(a=>a.sort((a,b)=>effective(b)-effective(a)));save()}}
 result()}
 function restore(){swap=null;S.groups=prev;prev=null;draw()}
-const cols=['구분','이름','에버리지']
-function files(){root.innerHTML=head('명단 파일',B('?','help()'))+'<p>이름을 기준으로 비교합니다. 동명이인은 이름 뒤에 A, B 등을 붙여 주세요.</p>'+B('XLSX · CSV 가져오기','pick(\x27\x27,readFile)','navy')+'<h3>현재 명단 내보내기</h3>'+formats(false)+'<h3>빈 양식 저장</h3>'+formats(true)+'<div id=preview></div>'}
+const cols=['구분','이름','에버리지','개인핸디','성별']
+function files(){root.innerHTML=head('명단 파일',B('?','help()'))+'<p>A 구분 · B 이름 · C 에버리지 · D 개인핸디 · E 성별(선택)<br>기존 3열 양식도 가능합니다. 동명이인은 이름 뒤에 A, B 등을 붙여 주세요.</p>'+B('XLSX · CSV 가져오기','pick(\x27\x27,readFile)','navy')+'<h3>현재 명단 내보내기</h3>'+formats(false)+'<h3>빈 양식 저장</h3>'+formats(true)+'<div id=preview></div>'}
 function formats(t){return '<section>'+['XLSX','CSV','CP949 CSV'].map((x,i)=>B(x,'output('+i+','+t+')')).join('')+'</section>'}
-function help(){pop('<h3>첫 시트의 A · B · C열</h3><table><tr><th>구분<th>이름<th>에버리지<tr><td>회원<td>김철수A<td>215<tr><td>게스트<td>이영희<td>170</table><p>첫 행에는 위 제목을 입력하세요. 에버리지는 비워도 됩니다. 업데이트 시 빈 점수는 기존 값을 유지합니다.</p>')}
+function help(){pop('<h3>첫 시트 양식</h3><table><tr><th>구분<th>이름<th>에버리지<th>개인핸디<th>성별<tr><td>회원<td>김철수A<td>215<td><td>남<tr><td>게스트<td>이영희<td>170<td>10<td>여</table><p>기존 3열도 지원합니다. D열에 성별 또는 핸디만 넣어도 됩니다. 남·여 또는 남성·여성으로 입력하세요. 성별은 선택 사항으로 점수에 영향을 주지 않습니다.</p><p>추가 및 업데이트 시 빈 점수와 핸디는 유지됩니다. 핸디를 지우려면 0을 입력하세요.</p>')}
 function output(i,t){
-let ws=XLSX.utils.aoa_to_sheet([cols,...(t?[]:S.people.map(p=>[p.kind,p.name,p.a]))]),wb=XLSX.utils.book_new();ws['!cols']=[{wch:14},{wch:26},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'핀백')
+let ws=XLSX.utils.aoa_to_sheet([cols,...(t?[]:S.people.map(p=>[p.kind,p.name,p.a,p.h??'',p.sex||'']))]),wb=XLSX.utils.book_new();ws['!cols']=[{wch:14},{wch:26},{wch:16},{wch:10},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'핀백')
 let data=XLSX.write(wb,{bookType:i?'csv':'xlsx',type:'base64'})
 if(i===2){try{data=Phone.korean(data)}catch{return alert('CP949로 변환할 수 없습니다. UTF-8 CSV를 선택하세요.')}}
 Phone.write(i?'csv':'xlsx',data)}
@@ -141,21 +149,39 @@ else{
 let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{s=new TextDecoder('euc-kr').decode(bytes)}
 wb=XLSX.read(s,{type:'string',raw:true,FS:','})}
 let rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''})
-if(!cols.every((v,i)=>String(rows[0]?.[i]).trim()===v))throw Error('첫 행은 구분, 이름, 에버리지 순서입니다.')
+const hdr=(rows[0]||[]).map(v=>String(v).replace(/\s/g,''))
+if(!['구분','소속'].includes(hdr[0])||hdr[1]!=='이름'||!['에버리지','에버','점수','평균'].includes(hdr[2]))throw Error('첫 행은 구분, 이름, 에버리지 순서입니다.')
+const extras=hdr.slice(3).map(v=>v==='성별'?'sex':['개인핸디','핸디','핸디캡','개인핸디캡'].includes(v)?'h':['성별/핸디','핸디/성별','성별또는핸디'].includes(v)?'either':'')
+if(extras.some((k,i)=>k&&extras.indexOf(k)!==i)||extras.includes('either')&&extras.filter(Boolean).length>1)throw Error('성별과 핸디 열 제목을 확인하세요.')
 let m=new Map(),errors=[]
 rows.slice(1).forEach((row,i)=>{
 let [kind,name,a]=range(3).map(j=>String(row[j]??'').trim());if(!kind&&!name&&!a)return
-if(!['회원','게스트'].includes(kind)||!name||m.has(name)||!valid(a)||/^[=+@-]/.test(name))errors.push((i+2)+'행 '+name+' (구분·이름·중복·점수 확인)')
-else m.set(name,{name,kind,a:a===''?'':Number(a),on:false})})
+let sex='',h=''
+extras.forEach((k,j)=>{
+ let v=String(row[j+3]??'').trim()
+ if(!k||!v)return
+ if(k==='sex'||k==='either'&&!/^\+?\d+$/.test(v))sex=v.replace(/^([남여])성$/,'$1')
+ else h=v.replace(/^\+/,'')
+})
+if(!['회원','게스트'].includes(kind)||!name||m.has(name)||!valid(a)||/^[=+@-]/.test(name)||!['','남','여'].includes(sex)||h!==''&&!num(h))errors.push((i+2)+'행 '+name+' (구분·이름·중복·점수·성별·핸디 확인)')
+else m.set(name,{name,kind,sex,h:h===''?'':+h,a:a===''?'':Number(a),on:false})})
 if(errors.length||!m.size)throw Error(errors.join('\n')||'회원 없음')
 incoming=m;let old=new Map(S.people.map(p=>[p.name,p])),added=[],changed=[],missing=S.people.filter(p=>!m.has(p.name)).map(p=>p.name)
-for(let p of m.values()){let x=old.get(p.name);if(!x)added.push(p.name);else if(x.kind!==p.kind||p.a!==''&&x.a!==p.a)changed.push(p.name+' '+x.kind+' '+x.a+' → '+p.kind+' '+(p.a===''?x.a:p.a))}
-$('preview').innerHTML='<h3>가져올 명단 '+m.size+'명</h3>'+[added,changed,missing].map((v,i)=>'<details><summary>'+['신규','변경','파일에 없는 기존 회원'][i]+' '+v.length+'명</summary>'+esc(v.join(', '))+'</details>').join('')+'<p>전체 교체 시 파일에 없는 회원과 이전 배치가 삭제됩니다. 파일의 공란도 반영합니다.</p><section>'+['전체 교체','추가 및 업데이트','신규만 추가'].map((s,i)=>B(s,'merge('+i+')',i===0?'red':'')).join('')+'</section>'
+for(let p of m.values()){
+ let x=old.get(p.name)
+ if(!x)added.push(p.name)
+ else {let y=updated(x,p)
+ if(x.kind!==y.kind||x.a!==y.a||(x.sex||'')!==y.sex||(x.h??'')!==y.h)changed.push(p.name+' '+x.kind+' '+(x.sex||'')+scoreText(x)+' → '+y.kind+' '+y.sex+scoreText(y))}
+}
+$('preview').innerHTML='<h3>가져올 명단 '+m.size+'명</h3>'+[added,changed,missing].map((v,i)=>'<details><summary>'+['신규','변경','파일에 없는 기존 회원'][i]+' '+v.length+'명</summary>'+esc(v.join(', '))+'</details>').join('')+'<p>전체 교체 시 파일에 없는 회원과 이전 배치가 삭제됩니다. 파일의 공란도 반영하며 핸디가 없으면 0점입니다.</p><section>'+['전체 교체','추가 및 업데이트','신규만 추가'].map((s,i)=>B(s,'merge('+i+')',i===0?'red':'')).join('')+'</section>'
 $('preview').scrollIntoView()}
+function updated(x,p){
+ return {...x,...p,on:x.on,a:p.a===''?x.a:p.a,sex:p.sex||x.sex||'',h:p.h===''?(x.h??''):p.h}
+}
 function merge(mode){
 if(!confirm(mode?'명단에 적용할까요?':'기존 명단과 배치 결과를 교체할까요?'))return
 let old=new Map(S.people.map(p=>[p.name,p])),dest=mode?new Map(old):new Map()
-for(let p of incoming.values()){let x=old.get(p.name);if(mode===2&&x)continue;dest.set(p.name,{...p,on:x?.on||false,a:mode&&p.a===''&&x?x.a:p.a})}
+for(let p of incoming.values()){let x=old.get(p.name);if(mode===2&&x)continue;dest.set(p.name,mode&&x?updated(x,p):{...p,on:x?.on||false})}
 if(!mode){S.groups=[];prev=null}
 S.people=[...dest.values()];q='';go(5);toast('적용 완료')}
 let entry=''
