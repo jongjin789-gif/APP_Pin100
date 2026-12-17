@@ -3,15 +3,82 @@ let S=JSON.parse(localStorage.pin||'null')||{people:[],n:7,sort:1,groups:[],buy:
 function save(){try{localStorage.pin=JSON.stringify(S)}catch(e){alert('저장 공간을 확인하세요')}}
 function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
 function pop(html){d.classList.remove('memberBox');d.innerHTML=html+'<section>'+B('닫기','d.close()')+'</section>';if(!d.open)d.showModal()}
-function back(){if($('rawPad'))return closeRaw();if(d.open)return d.close();if($('pad'))return closePad();if(!page)return void 0;go([0,0,0,0,0,1,1,5][page])}
-function go(i){deleteSet.clear();closeRaw();swap=null;page=i;d.close();draw();scrollTo(0,0)}
+// One history entry per feature or nested editor, plus one while a custom keypad is open.
+// Chrome handles native dialogs and the system keyboard before browser navigation.
+const inFeature=()=>history.state?.pinView
+let returning=false
+function remember(layer,replace=false){
+ history[replace?'replaceState':'pushState']({pinView:layer,screen:page},'')
+}
+function overlay(){
+ return !!($('pad')||$('rawPad')||(d.open&&!window.CloseWatcher))
+}
+function syncLayer(){
+ if(!page||returning)return
+ if(overlay()&&inFeature()==='feature')remember('overlay')
+ else if(!overlay()&&inFeature()==='overlay'){
+  returning=true
+  history.back()
+ }
+}
+new MutationObserver(syncLayer).observe(root,{childList:true,subtree:true})
+new MutationObserver(syncLayer).observe(d,{attributes:true,attributeFilter:['open']})
+function go(i,fromHistory=false){
+ const from=page
+ if(!fromHistory&&((from===7&&i===5)||(from===5&&i===1))){
+  history.back()
+  return
+ }
+ deleteSet.clear();closeRaw();swap=null;page=i;d.close();draw();scrollTo(0,0)
+ if(!i||fromHistory)return
+ if(!from||i===5||i===7)remember('feature')
+ else if(inFeature()==='feature')remember('feature',true)
+}
+function back(){
+ if(d.open)return d.close()
+ if($('rawPad'))return closeRaw()
+ if($('pad'))return closePad()
+ if(!page||returning)return
+ if(page===6)return go(1)
+ history.back()
+}
+window.addEventListener('popstate',()=>{
+ if(returning&&inFeature()==='feature'){
+  returning=false
+  remember('feature',true)
+  syncLayer()
+  return
+ }
+ returning=false
+ if(inFeature()==='feature'){
+  if(d.open||$('rawPad')||$('pad')){
+   if(page!==history.state.screen)remember('feature')
+   back()
+  }else if(page!==history.state.screen)goFromHistory()
+ }else if(inFeature()==='overlay'){
+  // Forward navigation cannot restore a dismissed editor or an unsaved form.
+  if(!page)goFromHistory()
+  syncLayer()
+ }else if(page){
+  if(d.open||$('rawPad')||$('pad')){
+   remember('feature')
+   back()
+  }else go(0)
+ }
+})
+function goFromHistory(){
+ let i=history.state.screen
+ if(i===6&&!S.groups.length)i=1
+ if(![1,2,3,4,5,6,7].includes(i))i=1
+ go(i,true)
+}
 function draw(){root.classList.toggle('home',page===0);save();[home,team,photo,lotto,bowl,edit,result,files][page]()}
 function head(name,more=''){return '<header>'+B('←','back()')+'<span class=grow>'+name+'</span>'+more+'</header>'}
 function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(camera)f.setAttribute('capture','environment');else f.removeAttribute('capture');f.onchange=async()=>{if(f.files[0])try{await fn(f.files[0])}catch(e){alert('파일을 확인하세요. '+e.message)}};f.click()}
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.7</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.8</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -238,7 +305,7 @@ function addScore(register){
  }
  chosen.clear();entry='';draw();if(register&&open)pad()
 }
-function closePad(){$('pad')?.remove();root.style.paddingBottom=''}
+function closePad(){$('entry')?.blur();$('pad')?.remove();root.style.paddingBottom=''}
 function pad(){if($('pad'))return closePad();root.insertAdjacentHTML('beforeend','<div id=pad class=pad>'+[1,2,3,4,5,6,7,8,9,'⌫',0,'↵ 등록'].map((x,i)=>B(x,'digit('+i+')',i==11?'navy':'')).join('')+'</div>');root.style.paddingBottom=($('pad').offsetHeight+16)+'px'}
 function digit(i){if(i==11)return addScore(1);entry=i===9?entry.slice(0,-1):(entry+(i===10?0:i+1)).slice(0,3);$('entry').value=entry}
 document.addEventListener('keydown',e=>{if(page!==3||d.open)return;if(e.key==='Enter'){e.preventDefault();addScore(1)}else if(/^\d$/.test(e.key))digit(+e.key?+e.key-1:10);else if(e.key==='Backspace')digit(9)})
@@ -287,6 +354,7 @@ function firstBall(j,v){
 function resetBowl(){if(confirm('투구 기록과 미션을 초기화할까요?')){Object.assign(S,{at:0,f:blank(),target:'',run:false});draw()}}
 let baseFresh=false
 function baseScore(){
+ d.classList.remove("memberBox")
  const i=S.at,prior=typeof S.f[i]==='number'?S.f[i]:''
  baseFresh=true
  d.innerHTML='<h3>'+(i+1)+'프레임 누적 점수</h3><small>보너스까지 확정된 점수를 입력하세요.</small>'+
@@ -389,7 +457,7 @@ function addRaw(){if(busy||S.rows>=60)return toast('최대 60명입니다');S.sc
 function removeRaw(i){if(busy)return;if(S.scores[i].v!==''&&!confirm((i+1)+'번 점수를 삭제할까요?'))return;S.scores.splice(i,1);if(!S.scores.length)S.scores.push(emptyScore());syncRows()}
 function readings(){closeRaw();$('readings').innerHTML='<table><tr><th>순번'+(img?'<th>사진 / 인식':'')+'<th>원점수<th></tr>'+S.scores.map((p,i)=>'<tr><td>'+(i+1)+(img?'<td>'+(p.crop?'<img style="max-width:88px;max-height:38px;display:block;margin:auto" src="'+p.crop+'">':'')+'<small>'+esc(p.raw||'직접 입력')+'</small>':'')+'<td><input id="raw'+i+'" style="width:96px;text-align:center" readonly inputmode=none placeholder="입력" value="'+esc(p.v)+'" onclick="focusRaw('+i+')"><td>'+B('×','removeRaw('+i+')')+'</tr>').join('')+'</table>';total()}
 function closeRaw(){
- if(activeRaw>=0&&$('raw'+activeRaw))$('raw'+activeRaw).className=''
+ if(activeRaw>=0&&$('raw'+activeRaw)){const field=$('raw'+activeRaw);field.className='';field.blur()}
  activeRaw=-1;$('rawPad')?.remove();root.style.paddingBottom=''
  if($('total'))$('total').style.bottom='0'
 }
@@ -428,7 +496,7 @@ let a=g.getImageData(0,0,c.width,100),b=a.data
 for(let k=0;k<b.length;k+=4){let l=Math.min(b[k],b[k+1],b[k+2]);b[k]=b[k+1]=b[k+2]=(l-155)*3+120}g.putImageData(a,0,0);return c.toDataURL().split(',')[1]})
 busy=true;toast('점수 인식 중…');Phone.scan(chunks.join(','))}
 function scanned(vals){busy=false;S.scores=crops.map((crop,i)=>{let raw=(vals[i]||'').replace(/\s/g,''),s=raw.split('/')[0];return {crop,raw,v:num(s)?s:''}});save();if(page===2){readings();$('readings').scrollIntoView()}toast('사진과 원점수를 확인하세요')}
-draw()
+if(inFeature()) {goFromHistory();syncLayer()} else draw()
 
 for(const event of ['selectstart','contextmenu']){
  document.addEventListener(event,e=>{
