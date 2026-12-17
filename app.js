@@ -78,7 +78,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.2.2</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.3.0</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -284,12 +284,146 @@ for(let p of incoming.values()){let x=old.get(p.name);if(mode===2&&x)continue;de
 if(!mode){S.groups=[];prev=null}
 S.people=[...dest.values()];q='';go(5);toast('적용 완료')}
 let entry=''
-function lotto(){root.innerHTML='<div class=fixed>'+head('볼링 로또')+'<section><input readonly inputmode=none placeholder="점수 입력" id=entry onclick="pad()" style="flex:1.6;text-align:center" value="'+entry+'">'+B('구매','addScore(0)','sel')+B('등록','addScore(1)','navy')+'</section><section>'+B('선택 삭제','delScores()')+B('초기화','clearScores()')+'</section><table style="table-layout:fixed"><tr><th>구매한 점수　'+S.buy.length+'개<th onclick="checkReg()">등록한 점수　'+S.reg.length+'개</table></div><div id=scoreList></div>';scoreListDraw()}
+function lotto(){root.innerHTML='<div class=fixed>'+head('볼링 로또')+'<section><input readonly inputmode=none placeholder="점수 입력" id=entry onclick="pad()" style="flex:1.6;text-align:center" value="'+entry+'">'+B('구매','addScore(0)','sel')+B('등록','addScore(1)','navy')+'</section><section>'+B('선택 삭제','delScores()')+B('구매 현황','purchaseView()','navy')+B('초기화','clearScores()')+'</section><table style="table-layout:fixed"><tr><th>구매한 점수　'+S.buy.length+'개<th onclick="checkReg()">등록한 점수　'+S.reg.length+'개</table></div><div id=scoreList></div>';scoreListDraw()}
+const bands=['#8852ca','#008e80','#2165cc','#ed810f','#cc2538']
+function bandColor(v){return bands[Math.floor((v-100)/50)]||'#8492a6'}
+function centerPreview(){
+ const row=$('previewScore')
+ if(!row||page!==3||d.open)return
+ const top=root.querySelector('.fixed').getBoundingClientRect().bottom
+ const bottom=$('pad')?.getBoundingClientRect().top??innerHeight
+ const rect=row.getBoundingClientRect()
+ scrollBy(0,rect.top+rect.height/2-(top+bottom)/2)
+}
 function scoreListDraw(){
-let a=S.buy,b=S.reg,i=0,j=0,h=''
-function cell(col,k,dup){let key=col+'_'+k;return '<td data-key="'+key+'" onclick="selectCell(this.dataset.key)" class="'+(chosen.has(key)?'sel ':'')+(dup?'red':'')+'">'+(chosen.has(key)?'✓ ':'')+S[col][k]+'</td>'}
-while(i<a.length||j<b.length){let x=a[i]??999,y=b[j]??999;h+='<tr>'+(x<=y?cell('buy',i++,false):'<td></td>')+(y<=x?cell('reg',j++,a.includes(y)||b[j-2]===y||b[j]===y):'<td></td>')+'</tr>'}
-$('scoreList').innerHTML=h?'<table style="table-layout:fixed;font-size:19px">'+h+'</table><p><small>구매 시 등록한 점수와 입력 중인 점수가 모두 이동합니다.</small></p>':empty('점수를 입력한 뒤 구매 또는 등록을 누르세요.')}
+ const a=S.buy,b=S.reg,rows=[]
+ const target=entry.length===3&&num(entry)?Number(entry):null
+ const count=a.filter(x=>x===target).length
+ let i=0,j=0,shown=false
+ function cell(col,k,dup){
+  const key=col+'_'+k,v=S[col][k]
+  const strip=col==='buy'?'<i style="background:'+bandColor(v)+'"></i>':''
+  return '<td data-key="'+key+'" onclick="selectCell(this.dataset.key)" class="'+(chosen.has(key)?'sel ':'')+(dup?'red':'')+'">'+strip+(chosen.has(key)?'✓ ':'')+v+'</td>'
+ }
+ while(i<a.length||j<b.length||(!shown&&target!==null)){
+  const x=a[i]??999,y=b[j]??999
+  if(!shown&&target!==null&&target<=Math.min(x,y)){
+   rows.push('<tr id=previewScore><td colspan=2>'+target+'점 · '+(count?'구매 '+count+'개':'미구매')+' · 입력 중</td></tr>')
+   shown=true
+   continue
+  }
+  rows.push('<tr>'+(x<=y?cell('buy',i++,false):'<td></td>')+(y<=x?cell('reg',j++,a.includes(y)||b[j-2]===y||b[j]===y):'<td></td>')+'</tr>')
+ }
+ $('scoreList').innerHTML=rows.length?'<table style="table-layout:fixed;font-size:19px">'+rows.join('')+'</table><p><small>구매 시 등록한 점수와 입력 중인 점수가 모두 이동합니다.</small></p>':empty('점수를 입력한 뒤 구매 또는 등록을 누르세요.')
+}
+function purchaseView(){
+ const counts=new Map()
+ for(const n of S.buy)if(n>=100&&n<=300)counts.set(n,(counts.get(n)||0)+1)
+ const ranges=bands.map((color,i)=>{
+  const start=100+50*i,end=Math.min(start+49,300),length=end-start+1
+  const hits=range(length).filter(k=>counts.has(k+start)).length
+  return '<button style="--tone:'+color+'"><b>'+start+(length>1?'~'+end:'')+'</b><span><i style="width:'+100*hits/length+'%"></i></span>'+hits+' / '+length+'　›</button>'
+ })
+ d.classList.remove('memberBox')
+ d.innerHTML='<div id=buyView><div class=r><strong>구매 현황</strong>'+B('닫기','d.close()')+'</div><div class=r><b id=scope></b>'+B('전체 보기','void 0','sel')+'</div><div id=tally></div><canvas id=plot aria-label="구매 1, 미구매 0"></canvas><div id=inspect></div><small>두 손가락으로 확대·축소　·　좌우로 이동</small><div id=ranges>'+ranges.join('')+'</div><details id=missing><summary></summary><div></div></details><small>100~300점 기준 · 중복 구매는 한 번호로 집계</small></div>'
+ d.showModal()
+ d.scrollTop=0
+ const c=$('plot'),ctx=c.getContext('2d'),details=$('missing')
+ let left=100,span=201,selected=null,oldRange=''
+ const bound=(x,l,h)=>Math.max(l,Math.min(h,x))
+ function display(start,size){
+  span=bound(size,6,201);left=bound(start,100,301-span)
+  const lo=Math.floor(left),hi=Math.ceil(left+span)-1
+  const width=c.clientWidth,height=c.clientHeight,ratio=Math.max(2,devicePixelRatio)
+  const x0=22,unit=(width-36)/span,step=span>100?10:span>30?5:1
+  c.width=Math.round(width*ratio);c.height=Math.round(height*ratio)
+  ctx.scale(ratio,ratio)
+  const x=n=>Math.round((x0+(n-left)*unit)*ratio)/ratio
+  ctx.fillStyle='#edf1f6';ctx.fillRect(x0,12,width-36,height-46)
+  ctx.save();ctx.beginPath();ctx.rect(x0,12,width-36,height-46);ctx.clip()
+  const missing=[]
+  for(let n=lo;n<=hi;n++){
+   if(!counts.has(n))missing.push(n)
+   if(!counts.has(n)&&selected!==n)continue
+   ctx.fillStyle=counts.has(n)?bandColor(n):'#ffe183'
+   ctx.fillRect(x(n),12,x(n+1)-x(n),height-46)
+  }
+  ctx.restore()
+  ctx.fillStyle='#102b52';ctx.textAlign='center';ctx.font='bold 12px sans-serif'
+  ctx.fillText('1',7,17);ctx.fillText('0',7,height-32)
+  ctx.fillRect(x0,height-34,width-36,1)
+  let last=-100
+  for(let n=lo;n<=hi;n++){
+   if(n%step)continue
+   const pos=x(n+.5)
+   if(pos<x0||pos>width-14)continue
+   ctx.fillRect(pos,height-34,1,6)
+   if(pos-last>=25&&!(hi===300&&n<300&&x(300.5)-pos<25)){
+    ctx.fillText(n,pos,height-12);last=pos
+   }
+  }
+  if(selected!==null&&(selected<lo||selected>hi))selected=null
+  $('inspect').textContent=selected===null?'1 구매　·　0 미구매　·　눈금 '+step+'점':selected+'점 · '+(counts.has(selected)?'구매 '+counts.get(selected)+'개':'미구매')
+  const label=lo+'~'+hi+'점'
+  if(oldRange===label)return
+  oldRange=label
+  $('scope').textContent=label
+  $('tally').textContent='구매 '+(hi-lo+1-missing.length)+'개　·　미구매 '+missing.length+'개'
+  details.querySelector('summary').textContent='미구매 번호 ('+missing.length+')'
+  details.querySelector('div').innerHTML=missing.map(n=>'<span>'+n+'</span>').join('')||'모두 구매했습니다.'
+  $('ranges').hidden=span<201
+  details.open=span<=30
+ }
+ $('scope').nextElementSibling.onclick=()=>{selected=null;display(100,201)}
+ Array.from($('ranges').children).forEach((b,i)=>b.onclick=()=>{
+  selected=i===4?300:null
+  display(100+i*50,i===4?10:50)
+ })
+ const points=new Map()
+ let origin,tap
+ function gesture(){
+  const [a,b]=points.values()
+  const center=b?(a.x+b.x)/2:a.x
+  return {fraction:(center-22)/(c.clientWidth-36),distance:b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):1}
+ }
+ function anchor(){
+  if(!points.size)return
+  const g=gesture()
+  origin={score:left+span*g.fraction,span,distance:g.distance}
+ }
+ const point=e=>({x:e.clientX-c.getBoundingClientRect().left,y:e.clientY})
+ c.onpointerdown=e=>{
+  if(points.size>=2)return
+  points.set(e.pointerId,point(e));c.setPointerCapture(e.pointerId)
+  tap=points.size===1?point(e):null;anchor()
+ }
+ c.onpointermove=e=>{
+  if(!points.has(e.pointerId))return
+  const p=point(e)
+  points.set(e.pointerId,p)
+  if(tap&&Math.hypot(p.x-tap.x,p.y-tap.y)<5)return
+  tap=null;selected=null
+  const g=gesture(),size=bound(origin.span*origin.distance/g.distance,6,201)
+  display(origin.score-size*g.fraction,size)
+ }
+ c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
+  if(!points.has(e.pointerId))return
+  if(tap&&e.type==='pointerup'){
+   selected=bound(Math.floor(left+gesture().fraction*span),100,300)
+   display(left,span)
+  }
+  tap=null;points.delete(e.pointerId);anchor()
+ }
+ c.onwheel=e=>{
+  e.preventDefault()
+  const f=(point(e).x-22)/(c.clientWidth-36),size=bound(span*Math.exp(e.deltaY*.003),6,201)
+  display(left+(span-size)*f,size)
+ }
+ const resize=new ResizeObserver(()=>display(left,span))
+ resize.observe(c)
+ d.addEventListener('close',()=>resize.disconnect(),{once:true})
+ display(100,201)
+}
 function selectCell(k){chosen.has(k)?chosen.delete(k):chosen.add(k);scoreListDraw()}
 function checkReg(){let a=S.reg.map((_,i)=>'reg_'+i),was=a.every(k=>chosen.has(k));chosen.clear();if(!was)a.forEach(k=>chosen.add(k));scoreListDraw()}
 function delScores(){if(!chosen.size)return toast('삭제할 칸을 선택하세요');for(let k of ['buy','reg'])S[k]=S[k].filter((_,i)=>!chosen.has(k+'_'+i));chosen.clear();closePad();draw()}
@@ -312,8 +446,8 @@ function addScore(register){
  chosen.clear();entry='';draw();if(register&&open)pad()
 }
 function closePad(){$('entry')?.blur();$('pad')?.remove();root.style.paddingBottom=''}
-function pad(){if($('pad'))return closePad();root.insertAdjacentHTML('beforeend','<div id=pad class=pad>'+[1,2,3,4,5,6,7,8,9,'⌫',0,'↵ 등록'].map((x,i)=>B(x,'digit('+i+')',i==11?'navy':'')).join('')+'</div>');root.style.paddingBottom=($('pad').offsetHeight+16)+'px'}
-function digit(i){if(i==11)return addScore(1);entry=i===9?entry.slice(0,-1):(entry+(i===10?0:i+1)).slice(0,3);$('entry').value=entry}
+function pad(){if($('pad'))return closePad();root.insertAdjacentHTML('beforeend','<div id=pad class=pad>'+[1,2,3,4,5,6,7,8,9,'⌫',0,'↵ 등록'].map((x,i)=>B(x,'digit('+i+')',i==11?'navy':'')).join('')+'</div>');root.style.paddingBottom=($('pad').offsetHeight+16)+'px';centerPreview()}
+function digit(i){if(i==11)return addScore(1);entry=i===9?entry.slice(0,-1):(entry+(i===10?0:i+1)).slice(0,3);$('entry').value=entry;if(entry.length===3||$('previewScore')){scoreListDraw();centerPreview()}}
 document.addEventListener('keydown',e=>{if(page!==3||d.open)return;if(e.key==='Enter'){e.preventDefault();addScore(1)}else if(/^\d$/.test(e.key))digit(+e.key?+e.key-1:10);else if(e.key==='Backspace')digit(9)})
 function limit(f,i){
 if(typeof f==='number')return -1

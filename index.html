@@ -46,4 +46,21 @@ dialog.memberBox[open]{
 #readings .pending small{color:#915500}
 #total.complete{background:#096346;color:white}
 #tools button{padding:5px}
+#scoreList td{position:relative}
+#scoreList td i{position:absolute;left:7px;top:18%;height:64%;width:6px;border-radius:4px}
+#previewScore td{background:#fff1ad;box-shadow:inset 0 0 0 2px #e8a50b;border-radius:9px;font-size:16px}
+dialog:has(#buyView){background:white;padding:14px;margin:5vh auto auto;max-height:90vh;overscroll-behavior:contain}
+#buyView{text-align:center}
+#buyView .r{margin-bottom:8px;font-size:20px}
+#buyView .r button{font-size:14px}
+#tally,#inspect{padding:8px;background:#f1f5fa;border-radius:10px;font-size:14px}
+#plot{width:100%;height:clamp(120px,23vh,210px);display:block;touch-action:none;cursor:grab}
+#buyView small{display:block;margin:10px 0;color:#53647b}
+#ranges button{display:flex;width:100%;align-items:center;gap:10px;margin:5px 0;font-size:14px;border-left:7px solid var(--tone)}
+#ranges span{flex:1;background:#e7ecf2;border-radius:6px;overflow:hidden}
+#ranges i{display:block;height:9px;background:var(--tone)}
+#missing{text-align:left;padding:10px 0}
+#missing summary{padding:10px;cursor:pointer}
+#missing div{display:flex;flex-wrap:wrap;gap:6px;max-height:22vh;overflow:auto}
+#missing span{padding:6px 9px;background:#fff3c3;border-radius:7px}
 </style><main></main><dialog></dialog><div id=toast></div><input hidden type=file style="display:none" id=file><script src=xlsx.js></script><script src=tesseract.min.js></script><script src=handwriting.js></script><script src=ios.js></script><script src=app.js></script></html>
