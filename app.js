@@ -1,0 +1,379 @@
+const $=id=>document.getElementById(id),root=document.querySelector('main'),d=document.querySelector('dialog'),esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),B=(txt,act,c='')=>'<button class="'+c+'" onclick="'+act+'">'+txt+'</button>',num=x=>/^\d{1,3}$/.test(x)&&+x<=300,empty=x=>'<div class=empty>'+x+'</div>',range=n=>Array.from({length:n},(_,i)=>i),blank=()=>range(10).map(()=>[]),copy=x=>JSON.parse(JSON.stringify(x))
+let S=JSON.parse(localStorage.pin||'null')||{people:[],n:7,sort:1,groups:[],buy:[],reg:[],f:blank(),at:0,target:'',scores:[],rect:[0,0,1,1],rows:4},page=0,q='',chosen=new Set(),timer
+function save(){try{localStorage.pin=JSON.stringify(S)}catch(e){alert('저장 공간을 확인하세요')}}
+function toast(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
+function pop(html){d.innerHTML=html+'<section>'+B('닫기','d.close()')+'</section>';if(!d.open)d.showModal()}
+function back(){if($('rawPad'))return closeRaw();if(d.open)return d.close();if($('pad'))return closePad();if(!page)return void 0;go([0,0,0,0,0,1,1,5][page])}
+function go(i){deleteSet.clear();closeRaw();swap=null;page=i;d.close();draw();scrollTo(0,0)}
+function draw(){root.classList.toggle('home',page===0);save();[home,team,photo,lotto,bowl,edit,result,files][page]()}
+function head(name,more=''){return '<header>'+B('←','back()')+'<span class=grow>'+name+'</span>'+more+'</header>'}
+function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(camera)f.setAttribute('capture','environment');else f.removeAttribute('capture');f.onchange=async()=>{if(f.files[0])try{await fn(f.files[0])}catch(e){alert('파일을 확인하세요. '+e.message)}};f.click()}
+function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
+async function home(){
+let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>TEAM PIN 100</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>PIN 100　·　SINCE 2023</small><b>개발자 PJJ</b></footer>'
+}
+const people=()=>S.people.filter(p=>p.on),sum=g=>g.reduce((t,p)=>t+Number(p.a),0),avg=g=>sum(g)/g.length
+function team(){if(Math.abs(S.sort)===4){S.checkedLast=true;S.sort=1;save()}root.innerHTML='<div class=fixed>'+head('팀 매칭',B('편집','go(5)'))+'<input type=search placeholder="이름 검색" value="'+esc(q)+'" oninput="q=this.value;renderAttendees()"><section class=compact><b id=count></b>'+B('전체 선택','setAttendance(true)')+B('전체 해제','setAttendance(false)')+'</section><section>팀 수'+B('−','change(S.n-1)')+'<input id=n inputmode=numeric style="text-align:center" onchange="change(+this.value)" value="'+S.n+'">'+B('＋','change(S.n+1)')+B('배치','place()','navy')+'</section>'+(S.groups.length?B('저장된 배치 보기 ›','go(6)'):'')+'<table><tr>'+['선택','이름','에버','구분'].map((x,i)=>'<th style="width:25%" class="'+((i?Math.abs(S.sort)===i:S.checkedLast)?'on':'')+'" onclick="sortBy('+i+')">'+x+(i===0?(S.checkedLast?' 켬':' 끔'):Math.abs(S.sort)===i?(S.sort>0?' ▲':' ▼'):' ↕')+'</th>').join('')+'</tr></table></div><div id=list></div>';renderAttendees()}
+function change(n){S.n=Number.isInteger(n)?Math.max(1,Math.min(n,Math.max(100,S.people.length))):1;$('n').value=S.n;save()}
+function sortBy(i){
+ if(i===0)S.checkedLast=!S.checkedLast
+ else S.sort=Math.abs(S.sort)===i?-S.sort:(i===2?-2:i)
+ S.people.forEach(p=>delete p.checkedOrder)
+ save();team()
+}
+function toggleAttendance(i){
+ const p=S.people[i],top=scrollY
+ p.on=!p.on
+ if(p.on&&S.checkedLast)p.checkedOrder=1+S.people.reduce((m,x)=>Math.max(m,x.checkedOrder||0),0)
+ else delete p.checkedOrder
+ save();renderAttendees();scrollTo(0,top)
+}
+function setAttendance(on){if(!on&&S.groups.length&&!confirm('체크와 저장된 팀 배치를 해제할까요?'))return;S.people.forEach(p=>{p.on=on;delete p.checkedOrder});if(!on){S.groups=[];prev=null};draw()}
+function renderAttendees(){let a=S.people.map((p,i)=>({...p,i})).filter(p=>p.name.includes(q)),z=Math.abs(S.sort)
+a.sort((x,y)=>{
+ if(S.checkedLast){
+  let group=Number(!!x.on)-Number(!!y.on)
+  if(group)return group
+  if(x.on&&x.checkedOrder!==y.checkedOrder)return (x.checkedOrder||0)-(y.checkedOrder||0)
+ }
+ const name=x.name.localeCompare(y.name,'ko')
+ if(z===2&&(x.a==='')!==(y.a===''))return x.a===''?1:-1
+ return Math.sign(S.sort)*(z===2?x.a-y.a:z===3?x.kind.localeCompare(y.kind,'ko'):name)||name
+})
+$('count').innerText='선택 '+people().length+' / '+S.people.length+'명'
+$('list').innerHTML=a.length?'<table style="table-layout:fixed">'+a.map(p=>'<tr onclick="toggleAttendance('+p.i+')"><td><input type=checkbox '+(p.on?'checked':'')+'><td>'+esc(p.name)+'<td>'+(p.a===''?'—':p.a)+'<td><small>'+p.kind+'</small></tr>').join('')+'</table>':empty(q?'검색 결과가 없습니다':'편집에서 회원을 추가하거나<br>엑셀·CSV 명단을 가져오세요.')}
+const deleteSet=new Set()
+function edit(){
+ root.innerHTML='<div class=fixed>'+head('회원 편집',B('완료','back()'))+
+ '<section>'+B('＋ 회원','member(-1,0)','navy')+B('＋ 게스트','member(-1,1)')+B('엑셀 · CSV','go(7)')+'</section>'+
+ '<section class=compact>'+B('전체 선택','markMembers(true)')+B('전체 해제','markMembers(false)')+
+ '<button class=red id=removeBatch onclick="removeMembers()"></button></section></div>'+
+ (S.people.length?'<table id=roster><tr><th>선택<th>구분<th>이름<th>에버<th>관리</tr>'+
+ S.people.map((p,i)=>'<tr onclick="toggleMember('+i+')"><td><input type=checkbox aria-label="'+esc(p.name)+' 삭제 선택"><td>'+p.kind+'<td>'+esc(p.name)+'<td>'+p.a+'<td>'+B('수정','event.stopPropagation();member('+i+')')+'</tr>').join('')+'</table>':empty('등록된 회원이 없습니다.'))
+ refreshMarks()
+}
+function refreshMarks(){
+ document.querySelectorAll('#roster input').forEach((box,i)=>{
+ box.checked=deleteSet.has(i)
+ box.closest('tr').style.background=box.checked?'#fff0b5':''
+ })
+ $('removeBatch').disabled=!deleteSet.size
+ $('removeBatch').textContent='선택 삭제 ('+deleteSet.size+')'
+}
+function markMembers(on){
+ deleteSet.clear()
+ if(on)S.people.forEach((p,i)=>deleteSet.add(i))
+ refreshMarks()
+}
+function toggleMember(i){
+ if(deleteSet.has(i))deleteSet.delete(i);else deleteSet.add(i)
+ refreshMarks()
+}
+function removeMembers(){
+ const names=S.people.filter((p,i)=>deleteSet.has(i)).map(p=>p.name)
+ if(!names.length)return
+ if(!confirm('선택한 '+names.length+'명을 명단에서 삭제할까요?\n\n'+names.join(', ')+'\n\n삭제 후에는 되돌릴 수 없습니다. 기존 팀 배치 기록은 유지됩니다.'))return
+ S.people=S.people.filter((p,i)=>!deleteSet.has(i))
+ deleteSet.clear();draw();toast(names.length+'명 삭제 완료')
+}
+function member(i,k){let p=S.people[i]||{name:'',a:'',kind:k?'게스트':'회원'}
+pop('<h3>참가자 '+(i<0?'등록':'수정')+'</h3><select id=kind><option>회원<option>게스트</select><input id=nm placeholder="이름" maxlength=40><input id=av placeholder="에버리지 (선택)" inputmode=decimal>'+B('저장','put('+i+')','navy'));$('kind').value=p.kind;$('nm').value=p.name;$('av').value=p.a;$('nm').focus()}
+function valid(a){return a===''||/^\d{1,3}(\.\d+)?$/.test(a)&&+a<=300}
+function put(i){let name=$('nm').value.trim(),a=$('av').value.trim()
+if(!name||/^[=+@-]/.test(name)||S.people.some((p,j)=>i!=j&&p.name===name)||!valid(a))return alert('이름 중복·공란 또는 에버리지(0~300)를 확인하세요.')
+S.people[i<0?S.people.length:i]={name,a:a===''?'':+a,kind:$('kind').value,on:S.people[i]?.on||false};d.close();draw()}
+function shuffle(a){for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let compare=false,prev=null,swap=null
+function place(retry=false){
+let players=copy(retry?S.groups.flat():people()),n=retry?S.groups.length:S.n
+if(n>players.length||!n)return alert('참석자를 팀 수 이상 선택하세요.')
+for(let p of players)if(p.a===''){let v=prompt(p.name+' 님의 배치용 에버리지 (0~300)','150');if(v===null)return;if(!v||!valid(v))return alert('에버리지를 확인하세요');p.a=+v}
+players.sort((a,b)=>b.a-a.a)
+let best=Infinity,found
+for(let t=0;t<Math.min(3500,Math.ceil(150000/players.length));t++){
+ let g=range(n).map(()=>[])
+ for(let i=0;i<players.length;i+=n){
+ let order=shuffle(range(n))
+ if(i&&t%3)order.sort((x,y)=>sum(g[x])-sum(g[y])+(Math.random()-.5)*10)
+ let chunk=players.slice(i,i+n)
+ if(i&&chunk.length<n&&t%3)order.reverse()
+ chunk.forEach((p,k)=>g[order[k]].push(p))
+ }
+ let means=g.map(avg),loss=Math.max(...means)-Math.min(...means)
+ if(loss<best){best=loss;found=g}
+}
+let mix=shuffle(found)
+if(n>1&&S.groups[0]?.[0]?.name===mix[0][0].name)mix.push(mix.shift())
+swap=null;prev=S.groups;S.groups=mix;compare=false;go(6)}
+function result(){
+let g=S.groups,max=Math.max(...g.map(sum)),fmt=x=>+x.toFixed(2)
+root.innerHTML='<div class=fixed>'+head('팀 매칭','<small>✓ 저장됨</small>')+'<div class=r><b>'+g.flat().length+'명 · '+g.length+'팀</b>'+(prev?.length?B('이전 배치','restore()'):'')+B('다시 배치','place(true)','navy')+'</div><section>'+B('팀별 명단','compare=false;result()',compare?'':'sel')+B('전체 비교','compare=true;result()',compare?'sel':'')+'</section></div>'+(compare?'<table><tr><th>팀<th>인원<th>합계<th>평균<th>핸디</tr>':'<div class=grid>')+g.map((a,i)=>{
+let hd=fmt(max-sum(a)),v=avg(a).toFixed(1),t=fmt(sum(a))
+return compare?'<tr><td>'+(i+1)+'팀<td>'+a.length+'명<td>'+t+'<td>'+v+'<td class=red>+'+hd+'</tr>':'<div class=card><div class="r sel">'+(i+1)+'팀<small>'+a.length+'명</small>핸디 +'+hd+'</div>'+a.map((p,j)=>'<div onclick="switchPlayer('+i+','+j+')" class="r '+(swap?.[0]===i&&swap?.[1]===j?'sel':'')+'">'+esc(p.name)+'<b>'+p.a+'</b></div>').join('')+'<div class=r style="background:#eff3fa"><small>합계 '+t+'</small><small>평균 '+v+'</small></div></div>'
+}).join('')+(compare?'</table><p>최고 합계 '+fmt(max)+'점에 맞춰 핸디를 더합니다.</p>':'</div>')+'<footer>선수 두 명을 차례로 눌러 교체하세요.<br>← 참석자 변경 후 배치를 누르면 새 명단을 반영합니다.</footer>'}
+function switchPlayer(i,j){
+let g=S.groups
+if(!swap){swap=[i,j];result();return toast('교체할 다른 팀 선수를 누르세요')}
+let [x,y]=swap;swap=null
+if(x!==i){
+if((j===0)!==(y===0)){result();return alert('상위 선수는 각 팀 첫 번째 선수끼리만 교체할 수 있습니다.')}
+if(confirm(g[i][j].name+' ↔ '+g[x][y].name+' 교체할까요?')){
+prev=copy(g);[g[x][y],g[i][j]]=[g[i][j],g[x][y]];g.forEach(a=>a.sort((a,b)=>b.a-a.a));save()}}
+result()}
+function restore(){swap=null;S.groups=prev;prev=null;draw()}
+const cols=['구분','이름','에버리지']
+function files(){root.innerHTML=head('명단 파일',B('?','help()'))+'<p>이름을 기준으로 비교합니다. 동명이인은 이름 뒤에 A, B 등을 붙여 주세요.</p>'+B('XLSX · CSV 가져오기','pick(\x27\x27,readFile)','navy')+'<h3>현재 명단 내보내기</h3>'+formats(false)+'<h3>빈 양식 저장</h3>'+formats(true)+'<div id=preview></div>'}
+function formats(t){return '<section>'+['XLSX','CSV','CP949 CSV'].map((x,i)=>B(x,'output('+i+','+t+')')).join('')+'</section>'}
+function help(){pop('<h3>첫 시트의 A · B · C열</h3><table><tr><th>구분<th>이름<th>에버리지<tr><td>회원<td>김철수A<td>215<tr><td>게스트<td>이영희<td>170</table><p>첫 행에는 위 제목을 입력하세요. 에버리지는 비워도 됩니다. 업데이트 시 빈 점수는 기존 값을 유지합니다.</p>')}
+function output(i,t){
+let ws=XLSX.utils.aoa_to_sheet([cols,...(t?[]:S.people.map(p=>[p.kind,p.name,p.a]))]),wb=XLSX.utils.book_new();ws['!cols']=[{wch:14},{wch:26},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'핀백')
+let data=XLSX.write(wb,{bookType:i?'csv':'xlsx',type:'base64'})
+if(i===2){try{data=Phone.korean(data)}catch{return alert('CP949로 변환할 수 없습니다. UTF-8 CSV를 선택하세요.')}}
+Phone.write(i?'csv':'xlsx',data)}
+let incoming
+async function readFile(f){
+$('preview').innerHTML=''
+if(f.size>8000000)throw Error('8MB 이하만 지원합니다.')
+let bytes=new Uint8Array(await f.arrayBuffer()),wb
+if(bytes[0]==80&&bytes[1]==75)wb=XLSX.read(bytes,{type:'array'})
+else{
+let s;try{s=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{s=new TextDecoder('euc-kr').decode(bytes)}
+wb=XLSX.read(s,{type:'string',raw:true,FS:','})}
+let rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''})
+if(!cols.every((v,i)=>String(rows[0]?.[i]).trim()===v))throw Error('첫 행은 구분, 이름, 에버리지 순서입니다.')
+let m=new Map(),errors=[]
+rows.slice(1).forEach((row,i)=>{
+let [kind,name,a]=range(3).map(j=>String(row[j]??'').trim());if(!kind&&!name&&!a)return
+if(!['회원','게스트'].includes(kind)||!name||m.has(name)||!valid(a)||/^[=+@-]/.test(name))errors.push((i+2)+'행 '+name+' (구분·이름·중복·점수 확인)')
+else m.set(name,{name,kind,a:a===''?'':Number(a),on:false})})
+if(errors.length||!m.size)throw Error(errors.join('\n')||'회원 없음')
+incoming=m;let old=new Map(S.people.map(p=>[p.name,p])),added=[],changed=[],missing=S.people.filter(p=>!m.has(p.name)).map(p=>p.name)
+for(let p of m.values()){let x=old.get(p.name);if(!x)added.push(p.name);else if(x.kind!==p.kind||p.a!==''&&x.a!==p.a)changed.push(p.name+' '+x.kind+' '+x.a+' → '+p.kind+' '+(p.a===''?x.a:p.a))}
+$('preview').innerHTML='<h3>가져올 명단 '+m.size+'명</h3>'+[added,changed,missing].map((v,i)=>'<details><summary>'+['신규','변경','파일에 없는 기존 회원'][i]+' '+v.length+'명</summary>'+esc(v.join(', '))+'</details>').join('')+'<p>전체 교체 시 파일에 없는 회원과 이전 배치가 삭제됩니다. 파일의 공란도 반영합니다.</p><section>'+['전체 교체','추가 및 업데이트','신규만 추가'].map((s,i)=>B(s,'merge('+i+')',i===0?'red':'')).join('')+'</section>'
+$('preview').scrollIntoView()}
+function merge(mode){
+if(!confirm(mode?'명단에 적용할까요?':'기존 명단과 배치 결과를 교체할까요?'))return
+let old=new Map(S.people.map(p=>[p.name,p])),dest=mode?new Map(old):new Map()
+for(let p of incoming.values()){let x=old.get(p.name);if(mode===2&&x)continue;dest.set(p.name,{...p,on:x?.on||false,a:mode&&p.a===''&&x?x.a:p.a})}
+if(!mode){S.groups=[];prev=null}
+S.people=[...dest.values()];q='';go(5);toast('적용 완료')}
+let entry=''
+function lotto(){root.innerHTML='<div class=fixed>'+head('볼링 로또')+'<section><input readonly inputmode=none placeholder="점수 입력" id=entry onclick="pad()" style="flex:1.6;text-align:center" value="'+entry+'">'+B('구매','addScore(0)','sel')+B('등록','addScore(1)','navy')+'</section><section>'+B('선택 삭제','delScores()')+B('초기화','clearScores()')+'</section><table style="table-layout:fixed"><tr><th>구매한 점수　'+S.buy.length+'개<th onclick="checkReg()">등록한 점수　'+S.reg.length+'개</table></div><div id=scoreList></div>';scoreListDraw()}
+function scoreListDraw(){
+let a=S.buy,b=S.reg,i=0,j=0,h=''
+function cell(col,k,dup){let key=col+'_'+k;return '<td data-key="'+key+'" onclick="selectCell(this.dataset.key)" class="'+(chosen.has(key)?'sel ':'')+(dup?'red':'')+'">'+(chosen.has(key)?'✓ ':'')+S[col][k]+'</td>'}
+while(i<a.length||j<b.length){let x=a[i]??999,y=b[j]??999;h+='<tr>'+(x<=y?cell('buy',i++,false):'<td></td>')+(y<=x?cell('reg',j++,a.includes(y)||b[j-2]===y||b[j]===y):'<td></td>')+'</tr>'}
+$('scoreList').innerHTML=h?'<table style="table-layout:fixed;font-size:19px">'+h+'</table><p><small>구매 시 등록한 점수와 입력 중인 점수가 모두 이동합니다.</small></p>':empty('점수를 입력한 뒤 구매 또는 등록을 누르세요.')}
+function selectCell(k){chosen.has(k)?chosen.delete(k):chosen.add(k);scoreListDraw()}
+function checkReg(){let a=S.reg.map((_,i)=>'reg_'+i),was=a.every(k=>chosen.has(k));chosen.clear();if(!was)a.forEach(k=>chosen.add(k));scoreListDraw()}
+function delScores(){if(!chosen.size)return toast('삭제할 칸을 선택하세요');for(let k of ['buy','reg'])S[k]=S[k].filter((_,i)=>!chosen.has(k+'_'+i));chosen.clear();closePad();draw()}
+function clearScores(){if(confirm('구매한 점수와 등록한 점수를 모두 초기화할까요?')){S.buy=[];S.reg=[];entry='';chosen.clear();closePad();draw()}}
+function addScore(register){
+ const has=entry!=='',open=!!$('pad')
+ if(has&&!num(entry))return alert('0~300 사이 점수를 입력하세요')
+ if(register){
+  if(!has){if(!open)pad();return}
+  S.reg.push(Number(entry));S.reg.sort((a,b)=>a-b)
+ }else{
+  if(!has&&!S.reg.length){if(open)closePad();return toast('구매할 점수가 없습니다')}
+  const count=S.reg.length+Number(has)
+  if(has)S.reg.push(Number(entry))
+  S.buy=S.buy.concat(S.reg).sort((a,b)=>a-b)
+  S.reg=[]
+  closePad()
+  toast(count+'개 구매 완료')
+ }
+ chosen.clear();entry='';draw();if(register&&open)pad()
+}
+function closePad(){$('pad')?.remove();root.style.paddingBottom=''}
+function pad(){if($('pad'))return closePad();root.insertAdjacentHTML('beforeend','<div id=pad class=pad>'+[1,2,3,4,5,6,7,8,9,'⌫',0,'↵ 등록'].map((x,i)=>B(x,'digit('+i+')',i==11?'navy':'')).join('')+'</div>');root.style.paddingBottom='260px'}
+function digit(i){if(i==11)return addScore(1);entry=i===9?entry.slice(0,-1):(entry+(i===10?0:i+1)).slice(0,3);$('entry').value=entry}
+document.addEventListener('keydown',e=>{if(page!==3||d.open)return;if(e.key==='Enter'){e.preventDefault();addScore(1)}else if(/^\d$/.test(e.key))digit(+e.key?+e.key-1:10);else if(e.key==='Backspace')digit(9)})
+function limit(f,i){
+if(typeof f==='number')return -1
+if(!f.length)return 10
+if(f.length===1)return f[0]===10?(i==9?10:-1):10-f[0]
+if(i<9||f.length===3||f[0]+f[1]<10)return -1
+return f[0]===10&&f[1]<10?10-f[1]:10}
+function symbols(f,i){return typeof f==='number'?'누적':f.map((x,j)=>x===limit(f.slice(0,j),i)&&j&&(j===1?f[0]!==10:f[0]===10&&f[1]!==10)?'/':x===10?'X':x||'–').join(' ')}
+function totals(fs){
+let t=0,res=[],ok=true
+fs.forEach((f,i)=>{
+if(typeof f==='number'){ok=true;t=f}
+else{
+if(limit(f,i)>=0)ok=false
+let v=f.reduce((a,b)=>a+b,0),need=i<9&&v===10?3-f.length:0
+for(let j=i+1;j<10&&need;j++){let a=fs[j];if(typeof a==='number')break;for(let x of a){v+=x;if(!--need)break}if(limit(a,j)>=0)break}
+if(need)ok=false;t+=v}
+res.push(ok?t:null)})
+return res}
+function options(f,i){let l=limit(f,i);return l<0?[f]:range(l+1).flatMap(k=>options([...f,k],i))}
+function ready(){if(typeof S.f[8]==="number")return true;for(let i=7;i>=0;i--){if(typeof S.f[i]==='number')return true;if(limit(S.f[i],i)>=0)return false}return true}
+let matches=[],desc=true,shown=0
+function bowl(){
+let i=S.at,fs=S.f,f=fs[i],l=limit(f,i),v=totals(fs),active=ready()
+root.innerHTML=head('끝자리 맞추기',B('초기화','resetBowl()'))+'<div class=r><b>'+(i+1)+'프레임 · '+(l<0?'입력 완료':f.length+1+'구')+'</b><small>프레임을 눌러 선택</small></div><div class="frames card">'+fs.map((a,j)=>B(j+1+'<br>'+ (symbols(a,j)||'　')+'<br>'+(v[j]??'　'),'S.at='+j+';draw()',i===j?'on':'')).join('')+'</div><section>'+B('누적 점수 입력','baseScore()')+B('⌫ 삭제','undoRoll()')+'</section><div class=keys>'+[1,2,3,10,4,5,6,11,7,8,9,0].map(k=>{
+let spare=f.length===1&&f[0]!==10||f.length===2&&f[0]===10&&f[1]!==10;let dis=k===11?!spare||l<0:k===10?l!==10||spare:k>l||k===l
+return '<button '+(dis?'disabled':'')+' onclick="roll('+(k===11?l:k)+')">'+(k===10?'X 스트라이크':k===11?'/ 스페어':k||'– 미스')+'</button>'}).join('')+'</div><p><small>'+(active?'한 자리 1은 XX1, 두 자리 23은 X23으로 계산합니다.':'8프레임까지 입력하면 미션이 열립니다. 중간부터 시작할 때는 확정 누적 점수를 먼저 입력하세요.')+'</small></p><section><input id=target maxlength=3 placeholder="XX1 또는 211" value="'+esc(S.target)+'" '+(active?'':'disabled')+' oninput="S.target=this.value;S.run=false;save();$(\x27out\x27).innerHTML=\x27\x27" onkeydown="if(event.key===\x27Enter\x27)calc()"><button class=navy '+(active?'':'disabled')+' onclick="calc()">계산하기</button></section><div id=out></div>'
+if(active){
+ $('out').insertAdjacentHTML('beforebegin','<section id=firsts>'+[8,9].map(j=>{
+ let f=S.f[j]
+ if(typeof f==='number')return '<small>'+(j+1)+'F 누적 '+f+'점</small>'
+ return '<label>'+(j+1)+'프레임 초구<select id=first'+j+' onchange="firstBall('+j+',this.value)"><option value="">전체</option>'+range(11).map(k=>'<option value="'+k+'" '+(f[0]===k?'selected':'')+'>'+(k===10?'X 스트라이크':k+'핀')+'</option>').join('')+'</select></label>'
+ }).join('')+'</section>')
+ if(S.run)calc()
+}}
+function firstBall(j,v){
+ let f=S.f[j]
+ if(f.length>1&&!confirm((j+1)+'프레임의 후속 투구를 지우고 초구를 바꿀까요?'))return bowl()
+ S.f[j]=v===''?[]:[Number(v)]
+ S.at=j===8&&v==='10'?9:j
+ S.run=!!S.target.trim()
+ draw()
+}
+function resetBowl(){if(confirm('투구 기록과 미션을 초기화할까요?')){Object.assign(S,{at:0,f:blank(),target:'',run:false});draw()}}
+let baseFresh=false
+function baseScore(){
+ const i=S.at,prior=typeof S.f[i]==='number'?S.f[i]:''
+ baseFresh=true
+ d.innerHTML='<h3>'+(i+1)+'프레임 누적 점수</h3><small>보너스까지 확정된 점수를 입력하세요.</small>'+
+ '<input id=baseValue aria-label="누적 점수" readonly inputmode=none style="font-size:28px;text-align:center" placeholder="0~'+30*(i+1)+'" value="'+prior+'">'+
+ '<div id=baseHint class=red role=status></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px">'+
+ [1,2,3,4,5,6,7,8,9,'⌫',0,'확인'].map((x,k)=>B(x,'baseKey('+k+')',k===11?'navy':'')).join('')+'</div><section>'+B('취소','d.close()')+'</section>'
+ d.showModal()
+}
+function baseKey(k){
+ const f=$('baseValue'),i=S.at,max=30*(i+1)
+ if(k===11){
+ if(!num(f.value)||Number(f.value)>max){$('baseHint').innerText='0~'+max+'점을 입력하세요.';baseFresh=true;return}
+ S.f[i]=Number(f.value);S.at=Math.min(9,i+1);d.close();draw();return
+ }
+ $('baseHint').innerText=''
+ f.value=k===9?f.value.slice(0,-1):((baseFresh?'':f.value)+(k===10?0:k+1)).slice(0,3)
+ baseFresh=false
+}
+d.addEventListener('keydown',e=>{
+ if(!d.open||!$('baseValue'))return
+ let k=e.key==='Enter'?11:e.key==='Backspace'?9:/^[0-9]$/.test(e.key)?(+e.key?+e.key-1:10):-1
+ if(k>=0){e.preventDefault();baseKey(k)}
+})
+function roll(k){let i=S.at,f=S.f[i];if(limit(f,i)<k)return;if(i>=8&&S.target.trim())S.run=true;f.push(k);if(limit(f,i)<0)S.at=Math.min(9,i+1);draw()}
+function undoRoll(){let i=S.at;if(i&&S.f[i].length===0)i--;if(typeof S.f[i]==='number')S.f[i]=[];else S.f[i].pop();S.at=i;draw()}
+function calc(){
+let goal=S.target.toUpperCase().trim()
+if(!/^X{0,2}\d{1,3}$/.test(goal)||goal.length>3)return $('out').innerText='XX1, X23 또는 211처럼 입력하세요.'
+goal=goal.padStart(3,'X');S.run=true;save();matches=[]
+let fs=S.f.slice(),b=options(fs[9],9)
+let ninth=typeof fs[8]==="number"?[fs[8]]:options(fs[8],8)
+for(let a of ninth){fs[8]=a;for(let z of b){fs[9]=z;let v=totals(fs)[9];if(v!==null&&String(v).padStart(3,'0').endsWith(goal.replaceAll('X','')))matches.push([remaining(a,8),remaining(z,9),v])}}
+if(!matches.length)return $('out').innerText='현재 기록으로는 불가능한 점수입니다.'
+sortResults('')}
+function remaining(f,j){
+ if(typeof f==='number')return '완료'
+ return symbols(f,j).split(' ').slice(S.f[j].length).join(' ')||'완료'
+}
+let filtered=[]
+function sortResults(filter=''){
+ const j=limit(S.f[8],8)>=0?8:9
+ const next=m=>m[j-8].split(' ')[0]
+ let counts=new Map()
+ for(let m of matches)counts.set(next(m),(counts.get(next(m))||0)+1)
+ filtered=matches.filter(m=>!filter||next(m)===filter).sort((a,b)=>desc?b[2]-a[2]:a[2]-b[2])
+ let buttons=''
+ if(limit(S.f[j],j)>=0){
+ buttons='<small>다음 투구 · '+(j+1)+'프레임 '+(S.f[j].length+1)+'구</small><div style="display:flex;flex-wrap:wrap;gap:5px;margin:8px 0">'+['',...counts.keys()].map(k=>B((k==='–'?'0':k||'전체')+' · '+(counts.get(k)||matches.length)+'가지',"sortResults('"+k+"')",filter===k?'sel compact':'compact')).join('')+'</div>'
+ }
+ shown=0
+ $('out').innerHTML=buttons+'<div class=r>가능한 조합 '+filtered.length+'가지'+B(desc?'높은 점수순 ↓':'낮은 점수순 ↑',"desc=!desc;sortResults('"+filter+"')")+'</div><table><thead><tr><th>9F 남은 투구<th>10F 남은 투구<th>최종 점수</thead><tbody id=hits></tbody></table><p id=more></p>'
+ more()
+}
+function more(){$('hits').insertAdjacentHTML('beforeend',filtered.slice(shown,shown+30).map(a=>'<tr><td>'+a.join('<td>')+'</tr>').join(''));shown+=30;$('more').innerHTML=shown<filtered.length?B('더 보기','more()'):''}
+let img=null,busy=false,drag,zoom=1,lastURL
+async function loadImg(f){let im=new Image();im.src=URL.createObjectURL(f);await im.decode();URL.revokeObjectURL(im.src);return im}
+async function setPhoto(f){if(busy)return alert("인식 완료 후 사진을 바꿔 주세요");let im=await loadImg(f);if(S.scores.some(p=>p.v!=='')&&!confirm('새 사진으로 바꾸고 기존 합산을 지울까요?'))return;await db('shot',f);img=im;zoom=1;S.scores=range(S.rows||4).map(emptyScore);S.rect=[0,0,1,1];draw()}
+async function photo(){
+if(!S.scores.length)S.scores=range(S.rows||4).map(emptyScore);S.rows=S.scores.length;save();if(!img){let f=await db('shot');if(f)img=await loadImg(f);if(page!=2)return}
+root.innerHTML=head('정기전 합산',B('초기화','clearShot()'))+'<section>'+B('사진 촬영',"pick('image/*',setPhoto,true)",'navy')+B('앨범에서 선택',"pick('image/*',setPhoto)")+'</section>'+(img?'<div class=r><small>점수 열을 드래그하세요</small>'+B('전체 보기','scale(0)')+''+B('−','scale(-.5)')+B('＋','scale(.5)')+'</div><div id=viewport style="overflow:auto;height:40vh;display:flex;background:#e7ebf1;margin:8px 0"><canvas id=shot style="margin:auto;flex:none"></canvas></div><section>'+'<button id=mode onclick="pan(this)">이동 모드</button>' +B(busy?'인식 중…':'점수 읽기','scan()','navy')+'</section>':'')+'<section>인원수<input type=text inputmode=numeric enterkeyhint=done maxlength=2 id=rows placeholder="1~60" value="'+(S.scores.length||S.rows||'')+'" onfocus="closeRaw();this.select()" oninput="resizeRows(false)" onchange="resizeRows(true)" onkeydown="if(event.key===&quot;Enter&quot;){this.blur();focusRaw(0)}">명'+B('직접 입력','startRaw()','sel')+'</section><small>원점수를 누르고 숫자 입력 후 이동을 누르세요.</small><div id=readings></div><section>'+B('＋ 직접 추가',"addRaw()")+'</section><div class=navy id=total style="position:sticky;bottom:0;padding:16px;border-radius:14px;text-align:center;font-size:18px"></div>'
+if(img){let c=$('shot');let ratio=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight))
+c.width=Math.max(1,Math.round(img.naturalWidth*ratio));c.height=Math.max(1,Math.round(img.naturalHeight*ratio))
+scale(0);let coord=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height].map(x=>Math.max(0,Math.min(1,x)))}
+c.onpointerdown=e=>{if(!e.isPrimary||c.style.touchAction==='auto')return;drag=coord(e);c.setPointerCapture(e.pointerId)}
+c.onpointermove=e=>{if(!drag||!e.isPrimary)return;let [x,y]=coord(e),[a,b]=drag;S.rect=[Math.min(a,x),Math.min(b,y),Math.abs(x-a),Math.abs(y-b)];paint()}
+c.onpointerup=c.onpointercancel=()=>{drag=null;save()};paint()}
+readings()}
+function pan(b){let s=$('shot').style;s.touchAction=s.touchAction==='auto'?'none':'auto';b.innerText=s.touchAction==='auto'?'선택 모드':'이동 모드'}
+function scale(k){
+ const box=$('viewport'),c=$('shot')
+ if(!box||!c)return
+ const w=box.clientWidth,h=box.clientHeight,r=img.naturalWidth/img.naturalHeight
+ const x=(box.scrollLeft+w/2-c.offsetLeft+box.offsetLeft)/c.clientWidth
+ const y=(box.scrollTop+h/2-c.offsetTop+box.offsetTop)/c.clientHeight
+ zoom=k?Math.max(1,Math.min(12,zoom+k)):1
+ let width=Math.min(w,h*r)*zoom
+ c.style.width=width+'px';c.style.height=width/r+'px'
+ box.scrollLeft=zoom===1?0:x*width-w/2
+ box.scrollTop=zoom===1?0:y*width/r-h/2
+ if(zoom===1){c.style.touchAction='none';$('mode').innerText='이동 모드'}
+ paint()
+}
+window.addEventListener('resize',()=>{if(page===2&&$('shot'))scale(0)})
+function paint(){let c=$('shot'),g=c.getContext('2d'),[x,y,w,h]=S.rect.map((v,i)=>v*(i%2?c.height:c.width));g.drawImage(img,0,0,c.width,c.height);g.fillStyle='#096df421';g.fillRect(x,y,w,h);g.strokeStyle='#065eff';g.lineWidth=1.5*c.width/Math.max(1,c.clientWidth);g.strokeRect(x,y,w,h);g.lineWidth/=2;for(let i=1;i<S.rows;i++)g.strokeRect(x,y+h*i/S.rows,w,0.1)}
+async function clearShot(){if(!busy&&confirm('사진과 합산 점수를 지울까요?')){await db('shot',null);img=null;S.rows=4;S.scores=[];draw()}}
+let activeRaw=-1,fresh=false
+function emptyScore(){return {v:'',raw:''}}
+function resizeRows(commit){
+ let n=Number($('rows').value)
+ if(busy)return false
+ if(!Number.isInteger(n)||n<1||n>60){if(commit){$('rows').value=S.rows;toast('1~60명을 입력하세요')}return false}
+ if(n===S.scores.length)return true
+ if(S.scores.slice(n).some(p=>p.v!==''||p.crop)){
+ if(!commit)return false
+ if(!confirm('인원을 줄이면 뒤쪽 점수가 삭제됩니다. 계속할까요?')){$('rows').value=S.rows;return false}}
+ S.scores=range(n).map(i=>S.scores[i]||emptyScore());syncRows();return true
+}
+function syncRows(){S.rows=S.scores.length;$('rows').value=S.rows;save();readings();if($('shot'))paint()}
+function addRaw(){if(busy||S.rows>=60)return toast('최대 60명입니다');S.scores.push(emptyScore());syncRows();focusRaw(S.rows-1)}
+function removeRaw(i){if(busy)return;if(S.scores[i].v!==''&&!confirm((i+1)+'번 점수를 삭제할까요?'))return;S.scores.splice(i,1);if(!S.scores.length)S.scores.push(emptyScore());syncRows()}
+function readings(){closeRaw();$('readings').innerHTML='<table><tr><th>순번'+(img?'<th>사진 / 인식':'')+'<th>원점수<th></tr>'+S.scores.map((p,i)=>'<tr><td>'+(i+1)+(img?'<td>'+(p.crop?'<img style="max-width:88px;max-height:38px;display:block;margin:auto" src="'+p.crop+'">':'')+'<small>'+esc(p.raw||'직접 입력')+'</small>':'')+'<td><input id="raw'+i+'" style="width:96px;text-align:center" readonly inputmode=none placeholder="입력" value="'+esc(p.v)+'" onclick="focusRaw('+i+')"><td>'+B('×','removeRaw('+i+')')+'</tr>').join('')+'</table>';total()}
+function closeRaw(){
+ if(activeRaw>=0&&$('raw'+activeRaw))$('raw'+activeRaw).className=''
+ activeRaw=-1;$('rawPad')?.remove();root.style.paddingBottom=''
+ if($('total'))$('total').style.bottom='0'
+}
+function startRaw(){if(resizeRows(true))focusRaw(Math.max(0,S.scores.findIndex(p=>!num(p.v))))}
+function focusRaw(i){
+ if(!S.scores[i]||busy)return
+ closeRaw();activeRaw=i;fresh=true
+ let f=$('raw'+i);f.className='sel';f.focus({preventScroll:true})
+ root.insertAdjacentHTML('beforeend','<div id=rawPad class=pad><div class=r style="grid-column:span 3"><span id=hint>'+ (i+1)+' / '+S.rows+'명</span>'+B('닫기','closeRaw()')+'</div>'+[1,2,3,4,5,6,7,8,9,'⌫',0,i+1<S.rows?'이동':'완료'].map((x,k)=>B(x,'rawKey('+k+')',k===11?'navy':'')).join('')+'</div>')
+ let h=$('rawPad').offsetHeight;$('total').style.bottom=h+'px';root.style.paddingBottom=(h+80)+'px'
+ let space=innerHeight-h-$('total').offsetHeight
+ scrollBy(0,f.getBoundingClientRect().top-Math.max(4,(space-44)/2))
+}
+function rawKey(k){
+ let i=activeRaw,p=S.scores[i];if(!p)return
+ if(k===11){if(!num(p.v)){$('hint').innerText='0~300점을 입력하세요';fresh=true;return}
+ if(i+1<S.rows)focusRaw(i+1);else{closeRaw();$('total').scrollIntoView()}return}
+ let value=k===9?p.v.slice(0,-1):(fresh?'':p.v)+(k===10?0:k+1)
+ if(value.length>3||Number(value)>300){$('hint').innerText='0~300점을 입력하세요';fresh=true;return}
+ fresh=false;p.v=value;$('raw'+i).value=value;$('hint').innerText=(i+1)+' / '+S.rows+'명';save();total()
+}
+document.addEventListener('keydown',e=>{if(activeRaw<0)return
+ let k=e.key==='Enter'?11:e.key==='Backspace'?9:/^[0-9]$/.test(e.key)?(+e.key?+e.key-1:10):-1
+ if(k>=0){e.preventDefault();rawKey(k)}})
+function total(){let a=S.scores.filter(p=>num(p.v));$('total').textContent=a.length+'명 합계　'+a.reduce((s,p)=>s+Number(p.v),0)+'점'+(a.length<S.scores.length?' · 확인 필요 '+(S.scores.length-a.length)+'칸':'')}
+let crops=[]
+function scan(){closeRaw();if(!resizeRows(true))return;
+if(busy)return
+let [x,y,w,h]=S.rect.map((v,i)=>v*(i%2?img.naturalHeight:img.naturalWidth));h/=S.rows
+if(w<4||h<4)return alert('선택 영역과 인원수를 확인하세요')
+if(S.scores.some(p=>p.v!=='')&&!confirm('기존 표를 새 인식 결과로 바꿀까요?'))return
+crops=[]
+let chunks=range(S.rows).map(i=>{
+let c=document.createElement('canvas');c.height=100;c.width=Math.max(100,Math.min(550,Math.round(80*w/h)+20));let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,100);g.drawImage(img,x,y+i*h+.045*h,w,h*.91,10,10,c.width-20,80);crops.push(c.toDataURL('image/jpeg',.72))
+let a=g.getImageData(0,0,c.width,100),b=a.data
+for(let k=0;k<b.length;k+=4){let l=Math.min(b[k],b[k+1],b[k+2]);b[k]=b[k+1]=b[k+2]=(l-155)*3+120}g.putImageData(a,0,0);return c.toDataURL().split(',')[1]})
+busy=true;toast('점수 인식 중…');Phone.scan(chunks.join(','))}
+function scanned(vals){busy=false;S.scores=crops.map((crop,i)=>{let raw=(vals[i]||'').replace(/\s/g,''),s=raw.split('/')[0];return {crop,raw,v:num(s)?s:''}});save();if(page===2){readings();$('readings').scrollIntoView()}toast('사진과 원점수를 확인하세요')}
+draw()

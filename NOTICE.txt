@@ -1,0 +1,1 @@
+SheetJS CE 0.20.3, Tesseract.js 5.1.1, Tesseract.js-core 5.1.1 and tessdata_fast eng. See LICENSE.txt.
