@@ -1,0 +1,16 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>핀백도파민 업데이트</title>
+<style>body{text-align:center;background:#ffde59;color:#102b52;font:16px sans-serif;padding:15vh 16px}a{color:inherit}img{width:96px}</style>
+<img src="round-192.png" alt=""><h2>핀백도파민</h2><p id="status">최신 버전 확인 중…</p><a href="./">앱 열기</a>
+<script>
+(async()=>{
+ const r=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+ await r.update()
+ const w=r.installing||r.waiting||r.active
+ if(!w)throw Error()
+ if(w.state!=='activated')await new Promise((ok,no)=>{
+  function check(){if(w.state==='activated')ok();if(w.state==='redundant')no()}
+  w.addEventListener('statechange',check);check();setTimeout(no,45000)
+ })
+ location.replace('./')
+})().catch(()=>document.querySelector('#status').textContent='인터넷 연결을 확인한 뒤 새로고침해 주세요.')
+</script></html>

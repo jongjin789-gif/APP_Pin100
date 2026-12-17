@@ -11,13 +11,13 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>TEAM PIN 100</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>PIN 100　·　SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>TEAM PIN 100</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>PIN 100 · v1.1.1</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
 const scoreText=p=>(p.a===''?'—':p.a)+'(+'+hdOf(p)+')'
 const people=()=>S.people.filter(p=>p.on),sum=g=>g.reduce((t,p)=>t+effective(p),0),avg=g=>sum(g)/g.length
-function team(){if(Math.abs(S.sort)===4){S.checkedLast=true;S.sort=1;save()}root.innerHTML='<div class=fixed>'+head('팀 매칭',B('편집','go(5)'))+'<input type=search placeholder="이름 검색" value="'+esc(q)+'" oninput="q=this.value;renderAttendees()"><section class=compact><b id=count></b>'+B('전체 선택','setAttendance(true)')+B('전체 해제','setAttendance(false)')+'</section><section>팀 수'+B('−','change(S.n-1)')+'<input id=n inputmode=numeric style="text-align:center" onchange="change(+this.value)" value="'+S.n+'">'+B('＋','change(S.n+1)')+B('배치','place()','navy')+'</section>'+(S.groups.length?B('저장된 배치 보기 ›','go(6)'):'')+'<table><tr>'+['선택','이름','에버','구분'].map((x,i)=>'<th style="width:25%" class="'+((i?Math.abs(S.sort)===i:S.checkedLast)?'on':'')+'" onclick="sortBy('+i+')">'+x+(i===0?(S.checkedLast?' 켬':' 끔'):Math.abs(S.sort)===i?(S.sort>0?' ▲':' ▼'):' ↕')+'</th>').join('')+'</tr></table></div><div id=list></div>';renderAttendees()}
+function team(){if(Math.abs(S.sort)===4){S.checkedLast=true;S.sort=1;save()}root.innerHTML='<div class=fixed>'+head('팀 매칭',B('편집','go(5)'))+'<input type=search placeholder="이름 검색" value="'+esc(q)+'" oninput="q=this.value;renderAttendees()"><section class=compact><b id=count></b>'+B('전체 선택','setAttendance(true)')+B('전체 해제','setAttendance(false)')+'</section><section>팀 수'+B('−','change(S.n-1)')+'<input id=n inputmode=numeric style="text-align:center" onchange="change(+this.value)" value="'+S.n+'">'+B('＋','change(S.n+1)')+B('배치','place()','navy')+'</section>'+(S.groups.length?B('저장된 배치 보기 ›','go(6)'):'')+'<table class=att><tr>'+['선택','이름','에버','핸디','구분'].map((x,k)=>{let i=[0,1,2,5,3][k];return '<th class="'+((i?Math.abs(S.sort)===i:S.checkedLast)?'on':'')+'" onclick="sortBy('+i+')">'+x+(i===0?(S.checkedLast?' 켬':' 끔'):Math.abs(S.sort)===i?(S.sort>0?' ▲':' ▼'):' ↕')+'</th>'}).join('')+'</tr></table></div><div id=list></div>';renderAttendees()}
 function change(n){S.n=Number.isInteger(n)?Math.max(1,Math.min(n,Math.max(100,S.people.length))):1;$('n').value=S.n;save()}
 function sortBy(i){
  if(i===0)S.checkedLast=!S.checkedLast
@@ -42,18 +42,18 @@ a.sort((x,y)=>{
  }
  const name=x.name.localeCompare(y.name,'ko')
  if(z===2&&(x.a==='')!==(y.a===''))return x.a===''?1:-1
- return Math.sign(S.sort)*(z===2?x.a-y.a:z===3?x.kind.localeCompare(y.kind,'ko'):name)||name
+ return Math.sign(S.sort)*(z===5?hdOf(x)-hdOf(y):z===2?x.a-y.a:z===3?x.kind.localeCompare(y.kind,'ko'):name)||name
 })
 $('count').innerText='선택 '+people().length+' / '+S.people.length+'명'
-$('list').innerHTML=a.length?'<table style="table-layout:fixed">'+a.map(p=>'<tr onclick="toggleAttendance('+p.i+')"><td><input type=checkbox '+(p.on?'checked':'')+'><td>'+esc(p.name)+'<td>'+scoreText(p)+'<td><small>'+p.kind+'</small></tr>').join('')+'</table>':empty(q?'검색 결과가 없습니다':'편집에서 회원을 추가하거나<br>엑셀·CSV 명단을 가져오세요.')}
+$('list').innerHTML=a.length?'<table class=att>'+a.map(p=>'<tr onclick="toggleAttendance('+p.i+')"><td><input type=checkbox '+(p.on?'checked':'')+'><td>'+esc(p.name)+'<td>'+(p.a===''?'—':p.a)+'<td class=hd>+'+hdOf(p)+'<td><small>'+p.kind+'</small></tr>').join('')+'</table>':empty(q?'검색 결과가 없습니다':'편집에서 회원을 추가하거나<br>엑셀·CSV 명단을 가져오세요.')}
 const deleteSet=new Set()
 function edit(){
  root.innerHTML='<div class=fixed>'+head('회원 편집',B('완료','back()'))+
  '<section>'+B('＋ 회원','member(-1,0)','navy')+B('＋ 게스트','member(-1,1)')+B('엑셀 · CSV','go(7)')+'</section>'+
  '<section class=compact>'+B('전체 선택','markMembers(true)')+B('전체 해제','markMembers(false)')+
  '<button class=red id=removeBatch onclick="removeMembers()"></button></section></div>'+
- (S.people.length?'<table id=roster><tr><th>선택<th>소속<th>이름<th>에버(+핸디)<th>관리</tr>'+
- S.people.map((p,i)=>'<tr onclick="toggleMember('+i+')"><td><input type=checkbox aria-label="'+esc(p.name)+' 삭제 선택"><td>'+p.kind+'<td>'+esc(p.name)+(p.sex?' · '+p.sex:'')+'<td>'+scoreText(p)+'<td>'+B('수정','event.stopPropagation();member('+i+')')+'</tr>').join('')+'</table>':empty('등록된 회원이 없습니다.'))
+ (S.people.length?'<table id=roster><tr><th>선택<th>소속<th>이름<th>에버<th>핸디<th>관리</tr>'+
+ S.people.map((p,i)=>'<tr onclick="toggleMember('+i+')"><td><input type=checkbox aria-label="'+esc(p.name)+' 삭제 선택"><td>'+p.kind+'<td>'+esc(p.name)+(p.sex?' · '+p.sex:'')+'<td>'+(p.a===''?'—':p.a)+'<td class=hd>+'+hdOf(p)+'<td>'+B('수정','event.stopPropagation();member('+i+')')+'</tr>').join('')+'</table>':empty('등록된 회원이 없습니다.'))
  refreshMarks()
 }
 function refreshMarks(){

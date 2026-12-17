@@ -1,8 +1,21 @@
-const key='pin100-web-110-1'
-const paths=['./','index.html','icon.png','manifest.webmanifest','app.js','ios.js','pin100.png','xlsx.js','tesseract.min.js','worker.min.js','eng.traineddata','tesseract-core-lstm.wasm.js']
+const key='pin100-web-111-1'
+const paths=['./','index.html','icon.png','adaptive.png','round-192.png','round-512.png','manifest.webmanifest','app.js','ios.js','pin100.png','xlsx.js','tesseract.min.js','worker.min.js','eng.traineddata','tesseract-core-lstm.wasm.js']
 self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.addAll(paths.map(p=>new Request(p,{cache:'reload'})))).then(()=>self.skipWaiting())))
-self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+ await self.clients.claim()
+ for(const k of await caches.keys())if(['pin100-109-ios-1','pin100-web-110-1'].includes(k))await caches.delete(k)
+})()))
 self.addEventListener('fetch',e=>{
- if(e.request.method==='GET'&&e.request.url.startsWith(self.registration.scope))
- e.respondWith(caches.open(key).then(async c=>(await c.match(e.request,{ignoreSearch:true}))||fetch(e.request)))
+ const req=e.request
+ if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return
+ e.respondWith((async()=>{
+  const cache=await caches.open(key)
+  if(req.mode==='navigate'||['app.js','ios.js','manifest.webmanifest'].includes(new URL(req.url).pathname.split('/').pop())){
+   try{
+    const response=await fetch(req,{cache:'no-cache'})
+    if(response.ok)return response
+   }catch{}
+  }
+  return await cache.match(req,{ignoreSearch:true})||fetch(req)
+ })())
 })
