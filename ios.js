@@ -17,7 +17,7 @@ const Phone={
  a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(data),x=>x.charCodeAt(0))],{type:ext==='csv'?'text/csv':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
  a.download='Pin100.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
  },
- async scan(images){
+ async scan(images,replace=false){
  let worker
  const values=[],colors=[]
  const timed=(job,ms)=>new Promise((resolve,reject)=>{
@@ -36,7 +36,7 @@ const Phone={
  }catch{worker?.terminate();worker=null;if(!digitWeights)throw Error()}
  for(const image of images){
   if($('scanBtn'))$('scanBtn').textContent=(values.length+1)+' / '+images.length+' 인식 중'
-  if(num(S.scores[values.length].v)){values.push('');colors.push('');continue}
+  if(!replace&&num(S.scores[values.length].v)){values.push('');colors.push('');continue}
   const row=prepareScore(image)
   colors.push(row?.color)
   if(!row){values.push('');continue}
@@ -60,7 +60,7 @@ const Phone={
    values[i]=''
   }
  })
- scanned(values)
+ scanned(values,replace)
  }catch{alert('사진을 읽을 수 없습니다. 영역을 확인하거나 직접 입력하세요.')}
  finally{
  busy=false
