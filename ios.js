@@ -17,20 +17,48 @@ const Phone={
  a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(data),x=>x.charCodeAt(0))],{type:ext==='csv'?'text/csv':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))
  a.download='Pin100.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
  },
- async scan(data){
- const images=data.split(',')
- if(bridge)return bridge.postMessage({images})
+ async scan(images){
  let worker
+ const values=[],colors=[]
  try{
  const url=file=>new URL(file,location.href).href
- worker=await Tesseract.createWorker('eng',1,{workerPath:url('worker.min.js'),workerBlobURL:false,langPath:url('./'),corePath:url('tesseract-core-lstm.wasm.js'),gzip:false,cacheMethod:'none',errorHandler:()=>{if(busy){busy=false;alert('인식 실패. 직접 입력해 주세요.')}}})
+ await loadDigits().catch(()=>{})
+ try{
+ worker=await Tesseract.createWorker('eng',1,{workerPath:url('worker.min.js'),workerBlobURL:false,langPath:url('./'),corePath:url('tesseract-core-lstm.wasm.js'),gzip:false,cacheMethod:'none'})
  await worker.setParameters({tessedit_char_whitelist:'0123456789/',tessedit_pageseg_mode:'7'})
- const values=[]
- for(let image of images){if(!busy)return
- const r=await worker.recognize('data:image/png;base64,'+image);values.push(r.data.text)}
+ }catch{if(!digitWeights)throw Error()}
+ for(const image of images){
+  if($('scanBtn'))$('scanBtn').textContent=(values.length+1)+' / '+images.length+' 인식 중'
+  const row=prepareScore(image)
+  colors.push(row?.color)
+  if(!row){values.push('');continue}
+  let ocr
+  if(worker)try{ocr=(await worker.recognize(row.source)).data}catch{}
+  if(worker&&row.slash&&(!ocr||ocr.text.trim().length!==row.count||ocr.text.includes('/'))){
+   try{
+    const full=(await worker.recognize(image)).data
+    const prefix=full.text.trim().split('/')[0]
+    if(full.text.includes('/')&&num(prefix)&&prefix.length===row.count)ocr=full
+   }catch{}
+  }
+  values.push(chooseScore(row,ocr))
+  await new Promise(done=>setTimeout(done,0))
+ }
+ // All-black sheets are common. Only cross-check black ink when red is also present.
+ const mixed=colors.includes('red')
+ values.forEach((v,i)=>{
+  if(!v||Array.isArray(v))return
+  if((colors[i]==='red'&&+v<200)||(mixed&&colors[i]==='black'&&+v>=200)){
+   values[i]=[v];values[i].reason='색상 확인'
+  }
+ })
  scanned(values)
- }catch(e){if(busy){busy=false;alert('사진을 읽지 못했습니다. 직접 입력해 주세요.')}}
- finally{if(worker)await worker.terminate()}
+ }catch{alert('사진을 읽을 수 없습니다. 영역을 확인하거나 직접 입력하세요.')}
+ finally{
+ busy=false
+ if($('scanBtn')){$('scanBtn').textContent='점수 읽기';$('scanBtn').disabled=false;$('rows').disabled=false}
+ if(worker)await worker.terminate()
+ }
  }}
 if(!bridge&&location.protocol!=='file:'&&'serviceWorker' in navigator){
  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>toast('오프라인 사용 준비 완료')).catch(()=>toast('온라인으로 실행 중'))

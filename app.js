@@ -78,7 +78,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.8</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.2.0</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -411,35 +411,138 @@ function sortResults(filter=''){
 function more(){$('hits').insertAdjacentHTML('beforeend',filtered.slice(shown,shown+30).map(a=>'<tr><td>'+a.join('<td>')+'</tr>').join(''));shown+=30;$('more').innerHTML=shown<filtered.length?B('더 보기','more()'):''}
 let img=null,busy=false,drag,zoom=1,lastURL
 async function loadImg(f){let im=new Image();im.src=URL.createObjectURL(f);await im.decode();URL.revokeObjectURL(im.src);return im}
-async function setPhoto(f){if(busy)return alert("인식 완료 후 사진을 바꿔 주세요");let im=await loadImg(f);if(S.scores.some(p=>p.v!=='')&&!confirm('새 사진으로 바꾸고 기존 합산을 지울까요?'))return;await db('shot',f);img=im;zoom=1;S.scores=range(S.rows||4).map(emptyScore);S.rect=[0,0,1,1];draw()}
+async function setPhoto(f){if(busy)return alert("인식 완료 후 사진을 바꿔 주세요");let im=await loadImg(f);if(S.scores.some(p=>p.v!=='')&&!confirm('새 사진으로 바꾸고 기존 합산을 지울까요?'))return;await db('shot',f);img=im;zoom=1;S.cuts=null;S.scores=range(S.rows||4).map(emptyScore);S.rect=[0,0,0,0];frameHistory=[];draw()}
 async function photo(){
 if(!S.scores.length)S.scores=range(S.rows||4).map(emptyScore);S.rows=S.scores.length;save();if(!img){let f=await db('shot');if(f)img=await loadImg(f);if(page!=2)return}
-root.innerHTML=head('정기전 합산',B('초기화','clearShot()'))+'<section>'+B('사진 촬영',"pick('image/*',setPhoto,true)",'navy')+B('앨범에서 선택',"pick('image/*',setPhoto)")+'</section>'+(img?'<div class=r><small>점수 열을 드래그하세요</small>'+B('전체 보기','scale(0)')+''+B('−','scale(-.5)')+B('＋','scale(.5)')+'</div><div id=viewport style="overflow:auto;height:40vh;display:flex;background:#e7ebf1;margin:8px 0"><canvas id=shot style="margin:auto;flex:none"></canvas></div><section>'+'<button id=mode onclick="pan(this)">이동 모드</button>' +B(busy?'인식 중…':'점수 읽기','scan()','navy')+'</section>':'')+'<section>인원수<input type=text inputmode=numeric enterkeyhint=done maxlength=2 id=rows placeholder="1~60" value="'+(S.scores.length||S.rows||'')+'" onfocus="closeRaw();this.select()" oninput="resizeRows(false)" onchange="resizeRows(true)" onkeydown="if(event.key===&quot;Enter&quot;){this.blur();focusRaw(0)}">명'+B('직접 입력','startRaw()','sel')+'</section><small>원점수를 누르고 숫자 입력 후 이동을 누르세요.</small><div id=readings></div><section>'+B('＋ 직접 추가',"addRaw()")+'</section><div class=navy id=total style="position:sticky;bottom:0;padding:16px;border-radius:14px;text-align:center;font-size:18px"></div>'
+root.innerHTML=head('정기전 합산',B('초기화','clearShot()'))+'<section>'+B('사진 촬영',"pick('image/*',setPhoto,true)",'navy')+B('앨범에서 선택',"pick('image/*',setPhoto)")+'</section>'+(img?'<div class=r><small id=guide>점수 열을 드래그하세요</small>'+B('전체 보기','scale(0)')+''+B('−','scale(-.5)')+B('＋','scale(.5)')+'</div><div id=viewport style="overflow:auto;height:40vh;display:flex;background:#e7ebf1;margin:8px 0"><canvas id=shot style="margin:auto;flex:none"></canvas></div><section id=tools><button onclick="photoTool(0)">테두리</button><button onclick="photoTool(1)">간격 조절</button><button onclick="photoTool(2)">사진 이동</button></section><section class=frameActions>'+B('실행 취소','undoFrame()')+B('균등 분배','resetCuts()')+B('테두리 삭제','deleteFrame()','red')+'</section><section>'+'<button class=navy id=scanBtn onclick="scan()">'+(busy?'인식 중…':'점수 읽기')+'</button>'+'</section>':'')+'<section>인원수<input type=text inputmode=numeric enterkeyhint=done maxlength=2 id=rows placeholder="1~60" value="'+(S.scores.length||S.rows||'')+'" onfocus="closeRaw();this.select()" oninput="resizeRows(false)" onchange="resizeRows(true)" onkeydown="if(event.key===&quot;Enter&quot;){this.blur();focusRaw(0)}">명'+B('직접 입력','startRaw()','sel')+'</section><small>원점수를 누르고 숫자 입력 후 이동을 누르세요.</small><div id=readings></div><section>'+B('＋ 직접 추가',"addRaw()")+'</section><div class=navy id=total style="position:sticky;bottom:0;padding:16px;border-radius:14px;text-align:center;font-size:18px"></div>'
 if(img){let c=$('shot');let ratio=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight))
 c.width=Math.max(1,Math.round(img.naturalWidth*ratio));c.height=Math.max(1,Math.round(img.naturalHeight*ratio))
-scale(0);let coord=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height].map(x=>Math.max(0,Math.min(1,x)))}
-c.onpointerdown=e=>{if(!e.isPrimary||c.style.touchAction==='auto')return;drag=coord(e);c.setPointerCapture(e.pointerId)}
-c.onpointermove=e=>{if(!drag||!e.isPrimary)return;let [x,y]=coord(e),[a,b]=drag;S.rect=[Math.min(a,x),Math.min(b,y),Math.abs(x-a),Math.abs(y-b)];paint()}
-c.onpointerup=c.onpointercancel=()=>{drag=null;save()};paint()}
+photoTool(0);scale(0);let coord=e=>{let r=c.getBoundingClientRect();return [(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height].map(x=>Math.max(0,Math.min(1,x)))}
+c.onpointerdown=e=>{
+ if(!e.isPrimary||tool===2||busy)return
+ closeRaw()
+ const [x,y]=coord(e)
+ if(tool===1){
+  const [l,t,w,h]=S.rect
+  const edges=rowEdges()
+  let j=1
+  for(let i=2;i<S.rows;i++)if(Math.abs(t+h*edges[i]-y)<Math.abs(t+h*edges[j]-y))j=i
+  if(S.rows<2||!h)return toast('두 명 이상 선택하세요')
+  if(Math.abs(t+h*edges[j]-y)*c.clientHeight>26)return toast('옮길 파란 구분선을 잡아 주세요')
+  drag={j,offset:(y-t)/h-edges[j]}
+ }else{
+  const [l,t,w,h]=S.rect
+  let edgeX=0,edgeY=0
+  if(w&&h){
+   const rx=Math.min(20/c.clientWidth,w*.32),ry=Math.min(20/c.clientHeight,h*.32)
+   if(x<l-rx||x>l+w+rx||y<t-ry||y>t+h+ry)return toast('테두리 안을 끌어 이동하거나 테두리를 삭제하세요')
+   edgeX=Math.abs(x-l)<rx?-1:Math.abs(x-l-w)<rx?1:0
+   edgeY=Math.abs(y-t)<ry?-1:Math.abs(y-t-h)<ry?1:0
+  }
+  drag={x,y,edgeX,edgeY,rect:S.rect.slice()}
+ }
+ drag.before=frameState()
+ c.setPointerCapture(e.pointerId)
+}
+c.onpointermove=e=>{
+ if(!drag||!e.isPrimary||busy)return
+ const [x,y]=coord(e)
+ if(drag.j){
+  const lines=rowEdges(),j=drag.j,gap=.18/S.rows
+  lines[j]=Math.min(lines[j+1]-gap,Math.max(lines[j-1]+gap,(y-S.rect[1])/S.rect[3]-drag.offset))
+  S.cuts=lines
+ }else if(drag.rect[2]){
+  let [l,t,w,h]=drag.rect,r=l+w,b=t+h
+  const dx=x-drag.x,dy=y-drag.y,minW=Math.min(w,14/c.clientWidth),minH=Math.min(h,20/c.clientHeight)
+  if(!drag.edgeX&&!drag.edgeY){
+   S.rect=[Math.min(1-w,Math.max(0,l+dx)),Math.min(1-h,Math.max(0,t+dy)),w,h]
+  }else{
+   if(drag.edgeX<0)l=Math.max(0,Math.min(r-minW,l+dx))
+   if(drag.edgeX>0)r=Math.min(1,Math.max(l+minW,r+dx))
+   if(drag.edgeY<0)t=Math.max(0,Math.min(b-minH,t+dy))
+   if(drag.edgeY>0)b=Math.min(1,Math.max(t+minH,b+dy))
+   S.rect=[l,t,r-l,b-t]
+  }
+ }else{
+  let w=Math.abs(x-drag.x),h=Math.abs(y-drag.y)
+  if(w*c.clientWidth<3||h*c.clientHeight<3)return
+  S.rect=[Math.min(drag.x,x),Math.min(drag.y,y),w,h]
+ }
+ paint()
+}
+c.onpointerup=c.onpointercancel=()=>{
+ if(drag&&JSON.stringify(drag.before)!==JSON.stringify(frameState()))rememberFrame(drag.before)
+ drag=null;paint();save()
+};paint()}
+if(busy){$('rows').disabled=true;$('scanBtn').disabled=true}
 readings()}
-function pan(b){let s=$('shot').style;s.touchAction=s.touchAction==='auto'?'none':'auto';b.innerText=s.touchAction==='auto'?'선택 모드':'이동 모드'}
-function scale(k){
+let tool=0,frameHistory=[]
+function frameState(){return {rect:S.rect.slice(),cuts:S.cuts?.slice()||null}}
+function rememberFrame(state=frameState()){
+ frameHistory.push(state)
+ if(frameHistory.length>30)frameHistory.shift()
+}
+function undoFrame(){
+ if(busy)return
+ if(!frameHistory.length)return toast('취소할 조정이 없습니다')
+ Object.assign(S,frameHistory.pop());photoTool(0);save()
+}
+function deleteFrame(){
+ if(busy||!S.rect[2])return
+ rememberFrame();S.rect=[0,0,0,0];S.cuts=null;photoTool(0);save()
+ toast('사진과 입력 점수는 유지됩니다')
+}
+function rowEdges(){
+ return S.cuts?.length===S.rows+1?S.cuts.slice():range(S.rows+1).map(i=>i/S.rows)
+}
+function resetCuts(){if(busy)return;if(S.cuts)rememberFrame();S.cuts=null;save();paint();toast('균등하게 나눴습니다')}
+function photoTool(n){
+ if(n===1&&!S.rect[2])return toast('먼저 테두리를 그려 주세요')
+ drag=null;tool=n
+ $('shot').style.touchAction=n===2?'auto':'none'
+ $('guide').textContent=['점수 열을 드래그하세요','선을 위아래로 옮기세요','사진을 밀어 이동하세요'][n]
+ Array.from($('tools').children).forEach((b,i)=>b.classList.toggle('sel',i===n))
+ paint()
+}
+function scale(k,keep=false){
  const box=$('viewport'),c=$('shot')
  if(!box||!c)return
  const w=box.clientWidth,h=box.clientHeight,r=img.naturalWidth/img.naturalHeight
  const x=(box.scrollLeft+w/2-c.offsetLeft+box.offsetLeft)/c.clientWidth
  const y=(box.scrollTop+h/2-c.offsetTop+box.offsetTop)/c.clientHeight
- zoom=k?Math.max(1,Math.min(12,zoom+k)):1
+ zoom=keep?zoom:k?Math.max(1,Math.min(12,zoom+k)):1
  let width=Math.min(w,h*r)*zoom
  c.style.width=width+'px';c.style.height=width/r+'px'
  box.scrollLeft=zoom===1?0:x*width-w/2
  box.scrollTop=zoom===1?0:y*width/r-h/2
- if(zoom===1){c.style.touchAction='none';$('mode').innerText='이동 모드'}
+
  paint()
 }
-window.addEventListener('resize',()=>{if(page===2&&$('shot'))scale(0)})
-function paint(){let c=$('shot'),g=c.getContext('2d'),[x,y,w,h]=S.rect.map((v,i)=>v*(i%2?c.height:c.width));g.drawImage(img,0,0,c.width,c.height);g.fillStyle='#096df421';g.fillRect(x,y,w,h);g.strokeStyle='#065eff';g.lineWidth=1.5*c.width/Math.max(1,c.clientWidth);g.strokeRect(x,y,w,h);g.lineWidth/=2;for(let i=1;i<S.rows;i++)g.strokeRect(x,y+h*i/S.rows,w,0.1)}
-async function clearShot(){if(!busy&&confirm('사진과 합산 점수를 지울까요?')){await db('shot',null);img=null;S.rows=4;S.scores=[];draw()}}
+window.addEventListener('resize',()=>{if(page===2&&$('shot'))scale(0,true)})
+function paint(){let c=$('shot'),g=c.getContext('2d'),[x,y,w,h]=S.rect.map((v,i)=>v*(i%2?c.height:c.width));g.drawImage(img,0,0,c.width,c.height)
+ if(tool===0)$('guide').textContent=w?'변·모서리 조절 / 안쪽 이동':'점수 열을 드래그하세요'
+ if(!w||!h)return
+ g.fillStyle='#096df421';g.fillRect(x,y,w,h);g.strokeStyle='#065eff';g.lineWidth=1.5*c.width/Math.max(1,c.clientWidth);g.strokeRect(x,y,w,h);const edges=rowEdges(),u=c.width/Math.max(1,c.clientWidth)
+ if(tool===0){
+  const r=Math.min(5*u,w*.12,h*.12)
+  for(const ax of [0,.5,1])for(const ay of [0,.5,1]){
+   if(ax===.5&&ay===.5)continue
+   g.fillStyle='white';g.beginPath();g.arc(x+w*ax,y+h*ay,r,0,Math.PI*2);g.fill();g.stroke()
+  }
+ }
+ g.lineWidth=tool===1?2*u:u
+ for(let i=1;i<S.rows;i++){
+  const line=y+h*edges[i]
+  g.strokeStyle=drag?.j===i?'#e34612':'#065eff'
+  g.beginPath();g.moveTo(x,line);g.lineTo(x+w,line);g.stroke()
+  if(tool===1){
+   const r=Math.min(10*u,h/S.rows*.4),cx=x+w-r
+   g.fillStyle=g.strokeStyle;g.beginPath();g.arc(cx,line,r,0,Math.PI*2);g.fill()
+   g.fillStyle='white';g.fillRect(cx-r*.58,line-u,r*1.16,2*u)
+  }
+ }
+}
+async function clearShot(){if(!busy&&confirm('사진과 합산 점수를 지울까요?')){await db('shot',null);img=null;frameHistory=[];S.cuts=null;S.rect=[0,0,0,0];S.rows=4;S.scores=[];draw()}}
 let activeRaw=-1,fresh=false
 function emptyScore(){return {v:'',raw:''}}
 function resizeRows(commit){
@@ -452,10 +555,18 @@ function resizeRows(commit){
  if(!confirm('인원을 줄이면 뒤쪽 점수가 삭제됩니다. 계속할까요?')){$('rows').value=S.rows;return false}}
  S.scores=range(n).map(i=>S.scores[i]||emptyScore());syncRows();return true
 }
-function syncRows(){S.rows=S.scores.length;$('rows').value=S.rows;save();readings();if($('shot'))paint()}
+function syncRows(cuts=null){frameHistory=[];S.cuts=cuts;S.rows=S.scores.length;$('rows').value=S.rows;save();readings();if($('shot'))paint()}
 function addRaw(){if(busy||S.rows>=60)return toast('최대 60명입니다');S.scores.push(emptyScore());syncRows();focusRaw(S.rows-1)}
-function removeRaw(i){if(busy)return;if(S.scores[i].v!==''&&!confirm((i+1)+'번 점수를 삭제할까요?'))return;S.scores.splice(i,1);if(!S.scores.length)S.scores.push(emptyScore());syncRows()}
-function readings(){closeRaw();$('readings').innerHTML='<table><tr><th>순번'+(img?'<th>사진 / 인식':'')+'<th>원점수<th></tr>'+S.scores.map((p,i)=>'<tr><td>'+(i+1)+(img?'<td>'+(p.crop?'<img style="max-width:88px;max-height:38px;display:block;margin:auto" src="'+p.crop+'">':'')+'<small>'+esc(p.raw||'직접 입력')+'</small>':'')+'<td><input id="raw'+i+'" style="width:96px;text-align:center" readonly inputmode=none placeholder="입력" value="'+esc(p.v)+'" onclick="focusRaw('+i+')"><td>'+B('×','removeRaw('+i+')')+'</tr>').join('')+'</table>';total()}
+function removeRaw(i){if(busy)return;if(S.scores[i].v!==''&&!confirm((i+1)+'번 점수를 삭제할까요?'))return;const lines=S.cuts?.slice()
+if(lines&&S.rows>1)lines.splice(Math.min(i+1,S.rows-1),1)
+S.scores.splice(i,1);if(!S.scores.length)S.scores.push(emptyScore());syncRows(lines)}
+function pickReading(i,j){
+ const item=S.scores[i]
+ if(busy||!item?.options)return
+ item.v=item.options[j];item.raw=item.v;delete item.options
+ save();readings()
+}
+function readings(){closeRaw();$('readings').innerHTML='<table><tr><th>순번'+(img?'<th>사진 / 인식':'')+'<th>원점수<th></tr>'+S.scores.map((p,i)=>'<tr><td>'+(i+1)+(img?'<td>'+(p.crop?'<img style="max-width:88px;max-height:38px;display:block;margin:auto" src="'+p.crop+'">':'')+'<small>'+esc(p.raw||'직접 입력')+'</small>'+(p.options?'<div class=options>'+p.options.map((v,j)=>B(v,'pickReading('+i+','+j+')','sel')).join('')+'</div>':''):'')+'<td><input id="raw'+i+'" style="width:96px;text-align:center" readonly inputmode=none placeholder="입력" value="'+esc(p.v)+'" onclick="focusRaw('+i+')"><td>'+B('×','removeRaw('+i+')')+'</tr>').join('')+'</table>';total()}
 function closeRaw(){
  if(activeRaw>=0&&$('raw'+activeRaw)){const field=$('raw'+activeRaw);field.className='';field.blur()}
  activeRaw=-1;$('rawPad')?.remove();root.style.paddingBottom=''
@@ -477,6 +588,7 @@ function rawKey(k){
  if(i+1<S.rows)focusRaw(i+1);else{closeRaw();$('total').scrollIntoView()}return}
  let value=k===9?p.v.slice(0,-1):(fresh?'':p.v)+(k===10?0:k+1)
  if(value.length>3||Number(value)>300){$('hint').innerText='0~300점을 입력하세요';fresh=true;return}
+ if(p.options){delete p.options;p.raw='직접 입력';$('raw'+i).closest('tr').querySelector('.options')?.remove();$('raw'+i).closest('tr').querySelector('small').textContent=p.raw}
  fresh=false;p.v=value;$('raw'+i).value=value;$('hint').innerText=(i+1)+' / '+S.rows+'명';save();total()
 }
 document.addEventListener('keydown',e=>{if(activeRaw<0)return
@@ -484,18 +596,35 @@ document.addEventListener('keydown',e=>{if(activeRaw<0)return
  if(k>=0){e.preventDefault();rawKey(k)}})
 function total(){let a=S.scores.filter(p=>num(p.v));$('total').textContent=a.length+'명 합계　'+a.reduce((s,p)=>s+Number(p.v),0)+'점'+(a.length<S.scores.length?' · 확인 필요 '+(S.scores.length-a.length)+'칸':'')}
 let crops=[]
-function scan(){closeRaw();if(!resizeRows(true))return;
-if(busy)return
-let [x,y,w,h]=S.rect.map((v,i)=>v*(i%2?img.naturalHeight:img.naturalWidth));h/=S.rows
-if(w<4||h<4)return alert('선택 영역과 인원수를 확인하세요')
-if(S.scores.some(p=>p.v!=='')&&!confirm('기존 표를 새 인식 결과로 바꿀까요?'))return
-crops=[]
-let chunks=range(S.rows).map(i=>{
-let c=document.createElement('canvas');c.height=100;c.width=Math.max(100,Math.min(550,Math.round(80*w/h)+20));let g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,100);g.drawImage(img,x,y+i*h+.045*h,w,h*.91,10,10,c.width-20,80);crops.push(c.toDataURL('image/jpeg',.72))
-let a=g.getImageData(0,0,c.width,100),b=a.data
-for(let k=0;k<b.length;k+=4){let l=Math.min(b[k],b[k+1],b[k+2]);b[k]=b[k+1]=b[k+2]=(l-155)*3+120}g.putImageData(a,0,0);return c.toDataURL().split(',')[1]})
-busy=true;toast('점수 인식 중…');Phone.scan(chunks.join(','))}
-function scanned(vals){busy=false;S.scores=crops.map((crop,i)=>{let raw=(vals[i]||'').replace(/\s/g,''),s=raw.split('/')[0];return {crop,raw,v:num(s)?s:''}});save();if(page===2){readings();$('readings').scrollIntoView()}toast('사진과 원점수를 확인하세요')}
+function scan(){
+ closeRaw();if(!resizeRows(true)||busy)return
+ const [x,y,w,h]=S.rect.map((v,i)=>v*(i%2?img.naturalHeight:img.naturalWidth)),edges=rowEdges()
+ if(!w)return toast('사진에서 점수 열을 드래그하세요')
+ if(w<4||edges.slice(1).some((v,i)=>(v-edges[i])*h<4))return alert('선택 영역과 각 칸의 높이를 확인하세요')
+ if(S.scores.some(p=>p.v!=='')&&!confirm('기존 표를 새 인식 결과로 바꿀까요?'))return
+ crops=[]
+ const chunks=range(S.rows).map(i=>{
+  const height=h*(edges[i+1]-edges[i]),scale=Math.min(180/height,960/w,5)
+  const c=document.createElement('canvas')
+  c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(height*scale))
+  const g=c.getContext('2d')
+  g.drawImage(img,x,y+h*edges[i],w,height,0,0,c.width,c.height)
+  const thumb=document.createElement('canvas')
+  thumb.width=180;thumb.height=Math.max(1,Math.min(120,Math.round(180*height/w)))
+  thumb.getContext('2d').drawImage(c,0,0,thumb.width,thumb.height)
+  crops.push(thumb.toDataURL('image/jpeg',.76))
+  return c
+ })
+ busy=true;$('rows').disabled=true;$('scanBtn').disabled=true;toast('점수 인식 중…');Phone.scan(chunks)
+}
+function scanned(vals){
+ busy=false;S.scores=crops.map((crop,i)=>{
+ if(Array.isArray(vals[i]))return {crop,raw:vals[i].reason||'확인 필요',options:vals[i],v:''}
+ const raw=(vals[i]||'').replace(/\s/g,''),s=raw.split('/')[0]
+ return {crop,raw,v:num(s)?s:''}
+ })
+ save();if(page===2){readings();$('readings').scrollIntoView()}toast('사진과 원점수를 확인하세요')
+}
 if(inFeature()) {goFromHistory();syncLayer()} else draw()
 
 for(const event of ['selectstart','contextmenu']){

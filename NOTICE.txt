@@ -1,1 +1,2 @@
 SheetJS CE 0.20.3, Tesseract.js 5.1.1, Tesseract.js-core 5.1.1 and tessdata_fast eng. See LICENSE.txt.
+digits.bin — Pin100 digit classifier trained on MNIST (Y. LeCun, C. Cortes, C. J. C. Burges), via https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz

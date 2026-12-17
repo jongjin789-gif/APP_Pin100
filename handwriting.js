@@ -1,0 +1,168 @@
+// MNIST digit classifier. The input is a centered 16px-high glyph in a 20px square.
+let digitWeights
+async function loadDigits(){
+ if(!digitWeights){
+  const r=await fetch('digits.bin')
+  if(!r.ok)throw Error()
+  const weights=new Float32Array(await r.arrayBuffer())
+  if(weights.length!==401*128+129*64+65*10)throw Error()
+  digitWeights=weights
+ }
+}
+function classifyDigit(values){
+ let offset=0
+ for(const n of [128,64,10]){
+  let next=new Float32Array(n)
+  for(let v of values){
+   if(v)for(let j=0;j<n;j++)next[j]+=v*digitWeights[offset+j]
+   offset+=n
+  }
+  for(let j=0;j<n;j++){
+   next[j]+=digitWeights[offset++]
+   if(n!==10)next[j]=Math.max(0,next[j])
+  }
+  values=next
+ }
+ const peak=Math.max(...values),probs=values.map(v=>Math.exp((v-peak)/1.6))
+ const total=probs.reduce((a,b)=>a+b)
+ return probs.map(p=>p/total)
+}
+function paper(w,h){
+ const c=document.createElement('canvas')
+ c.width=w;c.height=h
+ const g=c.getContext('2d')
+ g.fillStyle='white';g.fillRect(0,0,w,h)
+ return g
+}
+// Local background subtraction compensates for shadows without discarding faint pencil lines.
+function locateInk(source){
+ const {width:w,height:h}=source,stride=w+1
+ const data=source.getContext('2d').getImageData(0,0,w,h).data
+ const integral=new Float64Array(stride*(h+1)),grey=new Float32Array(w*h)
+ for(let y=0;y<h;y++){
+  let row=0
+  for(let x=0;x<w;x++){
+   let i=y*w+x
+   row+=grey[i]=Math.min(data[4*i+1],.299*data[4*i]+.587*data[4*i+1]+.114*data[4*i+2])
+   integral[(y+1)*stride+x+1]=integral[y*stride+x+1]+row
+  }
+ }
+ const diff=new Float32Array(w*h),hist=new Uint32Array(256)
+ const r=Math.max(5,Math.round(Math.min(h,w)*.14))
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let l=Math.max(0,x-r),t=Math.max(0,y-r)*stride,b=Math.min(h,y+r+1)*stride,right=Math.min(w,x+r+1)
+  let mean=(integral[b+right]-integral[b+l]-integral[t+right]+integral[t+l])*stride/((b-t)*(right-l))
+  hist[Math.round(diff[y*w+x]=Math.max(0,mean-grey[y*w+x]))]++
+ }
+ let peak=255,tail=0
+ while(peak>0&&(tail+=hist[peak])<w*h*.006)peak--
+ const ink=new Uint8Array(w*h),threshold=Math.max(5,peak*.24)
+ for(let i=0;i<ink.length;i++)ink[i]=+(diff[i]>=threshold)
+ // Remove long rulings, then reject isolated specks by component size.
+ for(let y=0;y<h;y++)if(ink.subarray(y*w,y*w+w).reduce((a,b)=>a+b)>w*.82)ink.fill(0,y*w,y*w+w)
+ for(let x=0;x<w;x++){
+  let n=0
+  for(let j=x;j<ink.length;j+=w)n+=ink[j]
+  if(n>h*.9&&(x<w*.05||x>w*.95))for(let j=x;j<ink.length;j+=w)ink[j]=0
+ }
+ const clean=new Uint8Array(w*h),stack=new Int32Array(w*h)
+ for(let i=0;i<ink.length;i++){
+  if(!ink[i])continue
+  let end=1,top=h,bottom=0
+  stack[0]=i;ink[i]=0
+  for(let k=0;k<end;k++){
+   const j=stack[k],x=j%w,y=Math.floor(j/w)
+   top=Math.min(top,y);bottom=Math.max(bottom,y)
+   for(let a=Math.max(0,x-1);a<=Math.min(w-1,x+1);a++)for(let b=y-1;b<=y+1;b++){
+    let idx=b*w+a
+    if(ink[idx]){stack[end++]=idx;ink[idx]=0}
+   }
+  }
+  if(end>=Math.max(4,h*.16)&&bottom-top>=h*.065)for(let k=0;k<end;k++)clean[stack[k]]=1
+ }
+ const boxes=[]
+ for(let x=0;x<w;x++){
+  let t=h,b=-1
+  for(let y=0;y<h;y++)if(clean[y*w+x]){t=Math.min(t,y);b=y}
+  if(b<0)continue
+  const prev=boxes.at(-1)
+  if(prev&&x===prev.r){prev.r++;prev.t=Math.min(prev.t,t);prev.b=Math.max(prev.b,b+1)}
+  else boxes.push({l:x,r:x+1,t,b:b+1})
+ }
+ const high=Math.max(...boxes.map(a=>a.b-a.t))
+ return {data,boxes:boxes.filter(a=>a.b-a.t>=high*.32),clean,w,h}
+}
+function isSlash(a,{clean,w}){
+ const width=a.r-a.l,height=a.b-a.t
+ if(width<height*.18||width>height*1.1)return false
+ let sx=0,sy=0,sxy=0,sxx=0,syy=0,n=0
+ for(let y=a.t;y<a.b;y++)for(let x=a.l;x<a.r;x++)if(clean[y*w+x]){
+  sx+=x;sy+=y;sxy+=x*y;sxx+=x*x;syy+=y*y;n++
+ }
+ const slope=(n*sxy-sx*sy)/(n*syy-sy*sy)
+ const corr=(n*sxy-sx*sy)/Math.sqrt((n*sxx-sx*sx)*(n*syy-sy*sy))
+ return slope<-.2&&corr<-.82
+}
+function readDigit(a,{clean,w}){
+ const height=a.b-a.t,width=a.r-a.l
+ if(width/height<.19)return ['1',.98]
+ const dw=Math.min(16,Math.max(3,Math.round(width*16/height)))
+ const values=new Float32Array(400),left=Math.floor((20-dw)/2)
+ // Area sample, then evaluate two stroke widths for ballpoint and marker writing.
+ for(let y=0;y<16;y++)for(let x=0;x<dw;x++){
+  let count=0
+  for(let v=0;v<5;v++)for(let u=0;u<5;u++){
+   const j=a.t+Math.floor((y+(v+.5)/5)*height/16)
+   const i=a.l+Math.floor((x+(u+.5)/5)*width/dw)
+   count+=clean[j*w+i]
+  }
+  values[(y+2)*20+left+x]=count/25
+ }
+ const thick=values.map((v,i)=>Math.min(1,v+.63*((values[i-1]||0)+(values[i+1]||0)+(values[i-20]||0)+(values[i+20]||0))))
+ const p=classifyDigit(values),q=classifyDigit(thick),scores=p.map((v,i)=>.4*v+.6*q[i])
+ const confidence=Math.max(...scores)
+ return [String(scores.indexOf(confidence)),confidence]
+}
+function prepareScore(source){
+ const ink=locateInk(source),{boxes,clean,w,h}=ink
+ if(!boxes.length)return null
+ const slash=[3,2,1].find(i=>boxes.length>=4&&i<boxes.length-1&&isSlash(boxes[i],ink))
+ const digits=slash>0?boxes.slice(0,slash):boxes
+ const l=digits[0].l,t=Math.min(...digits.map(a=>a.t))
+ const width=digits.at(-1).r-l,height=Math.max(...digits.map(a=>a.b))-t
+ const scale=Math.min(88/height,640/width)
+ const bw=paper(w,h),pixels=bw.getImageData(0,0,w,h)
+ for(let i=0;i<clean.length;i++)if(clean[i])pixels.data.fill(0,4*i,4*i+3)
+ bw.putImageData(pixels,0,0)
+ const g=paper(Math.ceil(width*scale)+32,Math.ceil(height*scale)+32)
+ g.drawImage(bw.canvas,l,t,width,height,16,16,width*scale,height*scale)
+ let guess='',confidence=1
+ if(digitWeights&&digits.length<=3){
+  for(const a of digits){
+   const [digit,prob]=readDigit(a,ink)
+   guess+=digit;confidence=Math.min(confidence,prob)
+  }
+ }
+ // Judge color on the raw score only. Ignore the handicap after the slash.
+ let red=0,black=0
+ for(let y=t;y<t+height;y++)for(let x=l;x<l+width;x++){
+  if(!clean[y*w+x])continue
+  const i=4*(y*w+x),r=ink.data[i],green=ink.data[i+1],b=ink.data[i+2]
+  if(r-green>26&&r-b>12)red++
+  else if(Math.max(r,green,b)-Math.min(r,green,b)<34&&green<150)black++
+ }
+ const color=red>15&&red>black*.55?'red':black>15?'black':''
+ return {guess,confidence,source:g.canvas,count:digits.length,slash:slash>0,color}
+}
+function chooseScore(row,ocr){
+ const text=(ocr?.text||'').replace(/\s/g,'').split('/')[0]
+ const {guess,confidence,count}=row
+ const machine=num(text),hand=num(guess)
+ if(machine&&text===guess)return text
+ if(machine&&hand&&text.length===count&&confidence>=.50&&ocr.confidence<80)return [guess,text]
+ if(machine&&text.length===count&&ocr.confidence>=80)return text
+ if(hand&&confidence>=.65&&(!machine||text.length!==count||ocr.confidence<55))return guess
+ if(machine&&(text.length>=count||ocr.confidence>=75))return text
+ if(hand&&confidence>=.4)return [guess]
+ return ''
+}
