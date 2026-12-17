@@ -154,15 +154,10 @@ function prepareScore(source){
  const color=red>15&&red>black*.55?'red':black>15?'black':''
  return {guess,confidence,source:g.canvas,count:digits.length,slash:slash>0,color}
 }
+// Use only complete three-digit scores confirmed by both recognizers.
 function chooseScore(row,ocr){
- const text=(ocr?.text||'').replace(/\s/g,'').split('/')[0]
- const {guess,confidence,count}=row
- const machine=num(text),hand=num(guess)
- if(machine&&text===guess)return text
- if(machine&&hand&&text.length===count&&confidence>=.50&&ocr.confidence<80)return [guess,text]
- if(machine&&text.length===count&&ocr.confidence>=80)return text
- if(hand&&confidence>=.65&&(!machine||text.length!==count||ocr.confidence<55))return guess
- if(machine&&(text.length>=count||ocr.confidence>=75))return text
- if(hand&&confidence>=.4)return [guess]
- return ''
+ const text=(ocr?.text||'').trim().split('/')[0]
+ if(row.count!==3||!num(text)||!/^([12]\d{2}|300)$/.test(text))return ''
+ if(row.guess!==text||row.confidence<.85||ocr.confidence<70)return ''
+ return text
 }

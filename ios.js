@@ -29,6 +29,7 @@ const Phone={
  }catch{if(!digitWeights)throw Error()}
  for(const image of images){
   if($('scanBtn'))$('scanBtn').textContent=(values.length+1)+' / '+images.length+' 인식 중'
+  if(num(S.scores[values.length].v)){values.push('');colors.push('');continue}
   const row=prepareScore(image)
   colors.push(row?.color)
   if(!row){values.push('');continue}
@@ -49,14 +50,14 @@ const Phone={
  values.forEach((v,i)=>{
   if(!v||Array.isArray(v))return
   if((colors[i]==='red'&&+v<200)||(mixed&&colors[i]==='black'&&+v>=200)){
-   values[i]=[v];values[i].reason='색상 확인'
+   values[i]=''
   }
  })
  scanned(values)
  }catch{alert('사진을 읽을 수 없습니다. 영역을 확인하거나 직접 입력하세요.')}
  finally{
  busy=false
- if($('scanBtn')){$('scanBtn').textContent='점수 읽기';$('scanBtn').disabled=false;$('rows').disabled=false}
+ if($('scanBtn')){$('scanBtn').textContent='빈칸만 자동 인식';$('scanBtn').disabled=false;$('rows').disabled=false}
  if(worker)await worker.terminate()
  }
  }}
