@@ -11,7 +11,7 @@ function pick(type,fn,camera=false){let f=$('file');f.value='';f.accept=type;if(
 function db(key,v){return new Promise((ok,no)=>{let a=indexedDB.open('pin',1);a.onupgradeneeded=()=>a.result.createObjectStore('imgs');a.onerror=no;a.onsuccess=()=>{let tx=a.result.transaction('imgs','readwrite'),st=tx.objectStore('imgs'),r=v===undefined?st.get(key):v===null?st.delete(key):st.put(v,key);tx.oncomplete=()=>{ok(r.result);a.result.close()};tx.onabort=no}})}
 async function home(){
 let links=[['팀 매칭','참석자 선택과 팀별 핸디 배정','M9 15a5 5 0 1 0 0-10 5 5 0 1 0 0 10M1 27q0-10 8-10t8 10M19 6a5 5 0 0 1 0 10M21 18q7 0 7 9'],['정기전 합산','점수판 사진에서 원점수 합산','M2 9h7l3-5h6l3 5h7v17H2Z M15 12a5 5 0 1 0 .01 0'],['볼링 로또','구매한 점수와 등록한 점수 비교','M2 5H28V11a4 4 0 0 0 0 8V25H2V19a4 4 0 0 0 0-8ZM18 6v18'],['끝자리 맞추기','9·10프레임 투구 조합 찾기','M15 2a13 13 0 1 0 .01 0M15 8a7 7 0 1 0 .01 0M15 14v2']]
-root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.3</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
+root.innerHTML='<div id=brand><img src="pin100.png" alt="TEAM PIN 100 BOWLING CLUB"></div><div class=clubtitle><b>핀백도파민</b><span>v1.1.4</span></div>'+links.map(([t,m,p],i)=>B('<svg viewBox="0 0 30 30"><path fill="none" stroke="#092858" stroke-width="2.4" stroke-linecap="round" d="'+p+'"/></svg><span class=grow>'+t+'<small>'+m+'</small></span><span class=arrow>›</span>','go('+(i===0&&S.groups.length?6:i+1)+')','menu')).join('')+'<footer class=credit><small>TEAM PIN 100 · SINCE 2023</small><b>개발자 PJJ</b></footer>'
 }
 const hdOf=p=>Number(p.h||0)
 const effective=p=>Number(p.a)+hdOf(p)
@@ -116,10 +116,10 @@ swap=null;prev=S.groups;S.groups=mix;compare=false;go(6)}
 function result(){
 let g=S.groups,max=Math.max(...g.map(sum)),fmt=x=>+x.toFixed(2)
 root.innerHTML='<div class=fixed>'+head('팀 매칭','<small>✓ 저장됨</small>')+'<div class=r><b>'+g.flat().length+'명 · '+g.length+'팀</b>'+(prev?.length?B('이전 배치','restore()'):'')+B('다시 배치','place(true)','navy')+'</div><section>'+B('팀별 명단','compare=false;result()',compare?'':'sel')+B('전체 비교','compare=true;result()',compare?'sel':'')+'</section></div>'+(compare?'<table><tr><th>팀<th>인원<th>보정합<th>평균<th>핸디</tr>':'<div class=grid>')+g.map((a,i)=>{
-let teamH=fmt(max-sum(a)),personal=a.reduce((t,p)=>t+hdOf(p),0)
-let hd=teamH+'(+'+personal+' → 총 '+fmt(teamH+personal)+')',v=avg(a).toFixed(1),t=fmt(sum(a))
+let teamH=Math.round(Number((max-sum(a)).toFixed(10))),personal=a.reduce((t,p)=>t+hdOf(p),0)
+let hd=teamH+'(+'+personal+' → 총 '+(teamH+personal)+')',v=avg(a).toFixed(1),t=fmt(sum(a))
 return compare?'<tr><td>'+(i+1)+'팀<td>'+a.length+'명<td>'+t+'<td>'+v+'<td class=red>'+hd+'</tr>':'<div class=card><div class="r sel">'+(i+1)+'팀<small>'+a.length+'명</small></div><div class=bonus>핸디 '+hd+'</div>'+a.map((p,j)=>'<div onclick="switchPlayer('+i+','+j+')" class="r '+(swap?.[0]===i&&swap?.[1]===j?'sel':'')+'">'+esc(p.name)+'<b>'+scoreText(p)+'</b></div>').join('')+'<div class=r style="background:#eff3fa"><small>보정합 '+t+'</small><small>평균 '+v+'</small></div></div>'
-}).join('')+(compare?'</table><p>최고 합계 '+fmt(max)+'점에 맞춰 핸디를 더합니다.</p>':'</div>')+'<footer>총 핸디에는 팀 핸디와 개인 핸디 합계가 포함됩니다.<br>보정합과 평균에는 개인 핸디가 포함됩니다.<br>선수 두 명을 차례로 눌러 교체하세요.<br>← 참석자 변경 후 배치를 누르면 새 명단을 반영합니다.</footer>'}
+}).join('')+(compare?'</table><p>최고 합계 '+fmt(max)+'점에 맞춰 핸디를 더합니다.</p>':'</div>')+'<footer>팀 핸디는 보정합 차이를 반올림합니다.<br>총 핸디에는 팀 핸디와 개인 핸디 합계가 포함됩니다.<br>보정합과 평균에는 개인 핸디가 포함됩니다.<br>선수 두 명을 차례로 눌러 교체하세요.<br>← 참석자 변경 후 배치를 누르면 새 명단을 반영합니다.</footer>'}
 function switchPlayer(i,j){
 let g=S.groups
 if(!swap){swap=[i,j];result();return toast('교체할 다른 팀 선수를 누르세요')}
